@@ -1,25 +1,76 @@
-:root{--fieltro:#0f3d2e;--fieltro2:#145240;--marfil:#f6f0e1;--laton:#c9a24b;--vino:#7a1f2b;--tinta:#1d1a16}
+/* ===== Poker Friends: estilo sala profesional (fondo oscuro, mesa ovalada, fichas azules) ===== */
+:root{--fondo:#0d1015;--panel:#171b22;--riel:#22262e;--fieltro:#1c7a47;--fieltro2:#0d4b2a;--marfil:#f6f0e1;--oro:#e8b341;--vino:#8c2230;--tinta:#1d1a16;--ficha:#5ec8ff;--rojo:#c0392b;--verde:#1f9d55;--naranja:#f26a1b}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,var(--fieltro2),var(--fieltro));color:var(--marfil);font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:1rem}
-h1,h2,h3{font-family:Fraunces,serif;font-weight:800;margin:.4em 0}
-h1{font-size:2.6rem;color:var(--laton)}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1a2030,var(--fondo) 70%);color:var(--marfil);font-family:Inter,system-ui,sans-serif;display:flex;justify-content:center;padding:1rem}
+h1,h2,h3,.marca{font-family:Fraunces,serif;font-weight:800;margin:.3em 0}
+h1{font-size:2.8rem;color:var(--oro)}
 .pantalla{width:100%;max-width:420px;display:flex;flex-direction:column;gap:.7rem;align-self:flex-start;margin-top:8vh}
-.pantalla.ancha{max-width:760px;margin-top:1rem}
-.fila,.barra,#acciones{display:flex;gap:.5rem;align-items:center}
-.barra{justify-content:space-between}
-input{flex:1;padding:.7rem;border-radius:6px;border:1px solid var(--laton);background:rgba(0,0,0,.25);color:var(--marfil);font-size:1rem}
-button{padding:.7rem 1rem;border:0;border-radius:6px;background:var(--laton);color:var(--tinta);font-weight:700;font-size:1rem;cursor:pointer}
-button.sec{background:transparent;color:var(--marfil);border:1px solid var(--marfil)}
+.pantalla.ancha{max-width:980px;margin-top:0}
+.fila,.barra,#acciones,.subir{display:flex;gap:.5rem;align-items:center}
+.barra{justify-content:space-between;padding:.4rem 0}
+.marca{color:var(--oro);font-size:1.3rem}
+.aviso{opacity:.6;text-align:center}
+input{flex:1;min-width:0;padding:.7rem;border-radius:8px;border:1px solid #39404d;background:#10141a;color:var(--marfil);font-size:1rem}
+button{padding:.7rem 1.1rem;border:0;border-radius:8px;background:var(--oro);color:var(--tinta);font-weight:700;font-size:.95rem;cursor:pointer}
+button.sec{background:transparent;color:var(--marfil);border:1px solid #4a5262}
 button.google{background:var(--marfil)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--marfil);outline-offset:2px}
-#mensaje{min-height:1.4em;color:var(--laton);font-weight:600}
-.cartas{display:flex;gap:.4rem;min-height:84px;flex-wrap:wrap}
-.carta{width:56px;height:80px;background:var(--marfil);color:var(--tinta);border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:Fraunces,serif;font-size:1.4rem;font-weight:800}
+button.rojo{background:var(--rojo);color:#fff}
+button.verde{background:var(--verde);color:#fff}
+button.allin{background:var(--naranja);color:#fff;letter-spacing:.03em}
+button.chico{padding:.55rem .6rem;font-size:.8rem}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+
+/* Mesa ovalada */
+.mesaWrap{position:relative;width:100%;aspect-ratio:16/10;margin:.5rem auto}
+.fieltro{position:absolute;inset:9% 6%;border-radius:50%;background:radial-gradient(ellipse at center,var(--fieltro),var(--fieltro2));border:14px solid var(--riel);box-shadow:0 0 0 3px #090b0f,inset 0 0 60px rgba(0,0,0,.5),0 25px 50px rgba(0,0,0,.5)}
+.centro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.5rem;width:70%}
+.pozo{display:flex;align-items:center;gap:.4rem;background:rgba(0,0,0,.45);padding:.25rem .8rem;border-radius:99px;font-size:.9rem}
+.pozo b{color:var(--ficha);font-size:1.1rem}
+.ficha{width:14px;height:14px;border-radius:50%;background:var(--ficha);border:3px dashed #fff}
+#mensaje{margin:0;min-height:1.2em;text-align:center;color:var(--oro);font-weight:600;font-size:.9rem}
+#jugadores{position:absolute;inset:0;pointer-events:none}
+
+/* Asientos */
+.asiento{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:110px}
+.avatar{position:relative;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Fraunces,serif;font-size:1.5rem;font-weight:800;border:3px solid #3a4150}
+.asiento.turno .avatar{border-color:var(--oro);box-shadow:0 0 0 4px rgba(232,179,65,.35),0 0 18px var(--oro)}
+.asiento.fuera{opacity:.4}
+.dealer{position:absolute;right:-8px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:var(--marfil);color:var(--tinta);font-size:.75rem;display:flex;align-items:center;justify-content:center}
+.placa{background:#0b0e13;border:1px solid #39404d;border-radius:8px;padding:2px 8px;text-align:center;font-size:.75rem;max-width:110px;line-height:1.25}
+.placa span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placa strong{color:var(--ficha);font-size:.9rem}
+.etiqueta{font-style:normal;font-size:.65rem;font-weight:700;background:var(--naranja);color:#fff;border-radius:4px;padding:1px 6px}
+.etiqueta.gris{background:#4a5262}
+.cartasAsiento{display:flex;gap:2px;min-height:54px;align-items:flex-end}
+.apuesta{position:absolute;transform:translate(-50%,-50%);background:var(--ficha);color:#06202e;font-weight:800;font-size:.75rem;border-radius:99px;padding:2px 9px;border:2px dashed #fff}
+
+/* Cartas */
+.cartas{display:flex;gap:.4rem;min-height:84px;flex-wrap:wrap;justify-content:center}
+.carta{width:56px;height:80px;background:var(--marfil);color:var(--tinta);border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:Fraunces,serif;font-size:1.4rem;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,.4);animation:repartir .25s ease-out}
 .carta.roja{color:var(--vino)}
 .carta.chica{width:38px;height:54px;font-size:1rem}
-#jugadores{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.5rem;margin:1rem 0}
-.jugador{padding:.6rem;border:1px solid rgba(246,240,225,.3);border-radius:8px;background:rgba(0,0,0,.2)}
-.jugador.turno{border-color:var(--laton);box-shadow:0 0 0 2px var(--laton)}
-.jugador.fuera{opacity:.45}
-#acciones{flex-wrap:wrap;padding:.7rem;background:rgba(0,0,0,.3);border-radius:8px}
+.carta.dorso{background:repeating-linear-gradient(45deg,var(--vino),var(--vino) 4px,#5d1520 4px,#5d1520 8px);border:2px solid var(--marfil)}
+@keyframes repartir{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.carta{animation:none}}
+
+/* Panel inferior */
+.panel{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:center;background:var(--panel);border-radius:12px;padding:.8rem}
+.mano{text-align:center}
+#manoActual{margin:.3rem 0 0;color:var(--oro);font-weight:700}
+#acciones{flex-wrap:wrap;justify-content:center}
+.subir{background:#0b0e13;border-radius:10px;padding:.3rem}
+.subir input{width:90px;flex:none}
+
+@media(max-width:640px){
+  .mesaWrap{aspect-ratio:3/4}
+  .fieltro{inset:8% 4%}
+  .carta{width:40px;height:58px;font-size:1rem}
+  .carta.chica{width:28px;height:40px;font-size:.75rem}
+  .cartasAsiento{min-height:40px}
+  .asiento{width:84px}
+  .avatar{width:42px;height:42px;font-size:1.1rem}
+  .placa{font-size:.65rem;max-width:84px}
+  .cartas{min-height:60px}
+}
