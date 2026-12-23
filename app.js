@@ -95,17 +95,43 @@ function enviar(tipo, monto = 0) {
   return addDoc(collection(refMesa(), 'acciones'), { tipo, monto, uid: usuario.uid, ts: serverTimestamp() })
     .catch(e => { enviado = null; render(); avisar(e); });
 }
+// El monto de la barra son las fichas que vas a poner en esta jugada
+let preparada, previos = {}, manoFichas;
+const yoMismo = () => m.jugadores.find(x => x.uid == usuario.uid);
+const limites = j => ({ min: Math.min(m.apuesta - j.ronda + 20, j.fichas), max: j.fichas });
+function revisar() {
+  const { min, max } = limites(yoMismo()), v = Math.floor(+$('montoSubir').value), ok = v >= min && v <= max;
+  $('barra').value = v;
+  $('btnSubir').disabled = !ok;
+  $('btnSubir').textContent = ok ? (v == max ? 'All-in ' : 'Subir ') + v : 'Subir';
+  $('rango').textContent = ok ? '' : `Mín. ${min}, máx. ${max}`;
+}
+function poner(v) {
+  const { min, max } = limites(yoMismo());
+  $('montoSubir').value = Math.max(min, Math.min(Math.round(v), max));
+  revisar();
+}
 function subir() {
-  const caja = $('montoSubir'), j = m.jugadores.find(x => x.uid == usuario.uid);
-  const max = j.ronda + j.fichas, min = Math.min(m.apuesta + 20, max), v = Math.floor(+caja.value);
-  if (!v || v < min || v > max) { caja.setCustomValidity(`Escribe un monto entre ${min} y ${max}`); return caja.reportValidity(); }
-  enviar('subir', v);
-  caja.value = '';
+  if ($('btnSubir').disabled) return;
+  enviar('subir', yoMismo().ronda + Math.floor(+$('montoSubir').value));
+}
+function volar(x, y) { // fichas: jugador -> centro -> crupier
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let k = 0; k < 4; k++) {
+    const f = document.createElement('span');
+    f.className = 'ficha voladora';
+    document.querySelector('.mesaWrap').append(f);
+    f.animate([{ left: x + '%', top: y + '%' }, { left: '50%', top: '56%', offset: .6 }, { left: '50%', top: '27%' }],
+      { duration: 900, delay: k * 90, easing: 'ease-in-out', fill: 'both' }).onfinish = () => f.remove();
+  }
 }
 $('btnRetirarse').onclick = () => enviar('retirarse');
 $('btnIgualar').onclick = () => enviar('igualar');
 $('btnSubir').onclick = subir;
-$('montoSubir').oninput = e => e.target.setCustomValidity('');
+$('montoSubir').oninput = revisar;
+$('barra').oninput = e => poner(+e.target.value);
+$('btnMenos').onclick = () => poner(+$('montoSubir').value - 10);
+$('btnMas').onclick = () => poner(+$('montoSubir').value + 10);
 $('montoSubir').onkeydown = e => { if (e.key == 'Enter') subir(); };
 $('previas').onclick = e => { // jugada marcada antes de tu turno
   const b = e.target.closest('button'); if (!b) return;
@@ -281,9 +307,14 @@ function render() {
   // Asientos en óvalo: yo siempre abajo
   const n = m.jugadores.length, yo = Math.max(0, m.jugadores.findIndex(j => j.uid == usuario.uid));
   let asientos = '', apuestas = '';
+  if (m.mano !== manoFichas) { manoFichas = m.mano; previos = {}; }
   m.jugadores.forEach((j, i) => {
-    const ang = Math.PI / 2 + ((i - yo + n) % n) * 2 * Math.PI / n;
+    let giro = ((i - yo + n) % n) * 360 / n;
+    if (giro > 180) giro -= 360;
+    const ang = (90 + giro * .75) * Math.PI / 180; // deja libre arriba para la crupier
     const x = 50 + 43 * Math.cos(ang), y = 50 + 40 * Math.sin(ang);
+    if (j.total > (previos[j.uid] || 0)) volar(x, y);
+    previos[j.uid] = j.total;
     const enMano = m.estado == 'mano' && !j.doblado, rev = m.reveladas[j.uid];
     const cartasAsiento = rev ? rev.map(c => carta(c, true)).join('') : (enMano && j.uid != usuario.uid ? dorso + dorso : '');
     const etiqueta = j.allin ? '<em class="etiqueta">ALL-IN</em>' : (j.doblado && m.estado == 'mano' ? '<em class="etiqueta gris">Fuera</em>' : '');
@@ -312,16 +343,18 @@ function render() {
   if (miTurno) {
     const falta = m.apuesta - t.ronda;
     $('btnIgualar').textContent = falta > 0 ? 'Igualar ' + Math.min(falta, t.fichas) : 'Pasar';
-    $('btnAllin').textContent = 'ALL-IN ' + t.fichas;
-    $('montoSubir').placeholder = 'Mín. ' + Math.min(m.apuesta + 20, t.ronda + t.fichas);
+    const { min, max } = limites(t);
+    $('barra').min = min; $('barra').max = max;
+    if (preparada !== m.jugada) { preparada = m.jugada; poner(min); } else revisar();
   }
   $('btnIniciar').hidden = !(esHost && m.estado != 'mano' && m.jugadores.filter(j => j.fichas > 0).length > 1);
 }
 
 // ---------- Otros botones ----------
-$('btnAllin').onclick = () => enviar('subir', 999999); // el motor limita a tus fichas
-$('btnMitad').onclick = () => $('montoSubir').value = m.apuesta + Math.round(m.bote / 2);
-$('btnBote').onclick = () => $('montoSubir').value = m.apuesta + m.bote;
+const falta = () => m.apuesta - yoMismo().ronda;
+$('btnAllin').onclick = () => poner(yoMismo().fichas);
+$('btnMitad').onclick = () => poner(falta() + m.bote / 2);
+$('btnBote').onclick = () => poner(falta() + m.bote);
 $('btnInvitar').onclick = () => navigator.clipboard.writeText(`${location.origin}${location.pathname}?mesa=${codigo}`).then(() => alert('Enlace copiado. Compártelo con tus amigos.'));
 $('btnArriba').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
 const mesaEnlace = new URLSearchParams(location.search).get('mesa');
