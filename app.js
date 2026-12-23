@@ -24,7 +24,7 @@ const nombreDe = u => u.displayName || u.email.split('@')[0];
 
 let usuario, codigo, esHost = false, m = null; // m = estado de la mesa
 let misCartas = [], mazo = [], manosMem = {}, cola = Promise.resolve();
-const TIEMPO = 15000; // 15 s por turno
+const TIEMPO = 25000; // 25 s por turno
 let armado, reloj, visto, inicio = 0, enviado, previa = '', tope = 0, manoPrevia;
 const refMesa = () => doc(db, 'mesas', codigo);
 
@@ -140,7 +140,16 @@ $('previas').onclick = e => { // jugada marcada antes de tu turno
 $('btnIniciar').onclick = () => { cola = cola.then(iniciarMano).catch(avisar); };
 
 // ---------- Cartas: 0..51 -> valor = c % 13 + 2 (2..14), palo = c / 13 ----------
-const carta = (c, chica) => `<span class="carta ${chica ? 'chica' : ''} ${[1, 2].includes(c / 13 | 0) ? 'roja' : ''}">${'23456789TJQKA'[c % 13].replace('T', '10')}${'♠♥♦♣'[c / 13 | 0]}</span>`;
+const FIGURAS = { // J, Q y K: gorro con pluma, tiara y corona
+  J: '<path d="M4 18Q5 8 14 9q6 1 6 9zM13 9q1-7 9-7-2 7-9 7z"/><path d="M3 19h18v3H3z"/>',
+  Q: '<path d="M3 18l2-9 4 5 3-9 3 9 4-5 2 9z"/><circle cx="5" cy="7" r="2"/><circle cx="12" cy="3" r="2"/><circle cx="19" cy="7" r="2"/><path d="M3 19h18v3H3z"/>',
+  K: '<path d="M11 1h2v2h2v2h-2v3h-2V5H9V3h2zM3 18L2 8l6 4 4-4 4 4 6-4-1 10z"/><path d="M3 19h18v3H3z"/>'
+};
+const carta = (c, chica) => {
+  const r = '23456789TJQKA'[c % 13].replace('T', '10'), p = '♠♥♦♣'[c / 13 | 0];
+  const centro = FIGURAS[r] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${FIGURAS[r]}</svg>` : `<em>${p}</em>`;
+  return `<span class="carta ${chica ? 'chica' : ''} ${p == '♥' || p == '♦' ? 'roja' : ''} ${FIGURAS[r] ? 'figura' : ''} ${r == 'A' ? 'as' : ''}"><i>${r}<br>${p}</i>${centro}<i class="abajo">${r}<br>${p}</i></span>`;
+};
 
 function barajar() {
   const b = [...Array(52).keys()], r = new Uint32Array(1);
