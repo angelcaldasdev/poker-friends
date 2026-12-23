@@ -5,19 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poker Friends</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- Pantalla 1: inicio de sesión -->
   <section id="login" class="pantalla">
     <h1>Poker Friends</h1>
-    <p>Texas Hold'em con tus amigos, en tiempo real.</p>
+    <p>Texas Hold'em con fichas gratis. Juega con tus amigos en tiempo real.</p>
     <button id="btnGoogle" class="google">Continuar con Google</button>
     <input id="nombre" placeholder="Tu nombre (solo para crear cuenta)">
     <input id="correo" type="email" placeholder="Correo">
     <input id="clave" type="password" placeholder="Contraseña (mínimo 6 caracteres)">
     <div class="fila"><button id="btnEntrar">Entrar</button><button id="btnRegistrar" class="sec">Crear cuenta</button></div>
+    <small class="aviso">Fichas virtuales sin valor real. Solo diversión.</small>
   </section>
 
   <!-- Pantalla 2: lobby -->
@@ -30,19 +31,42 @@
 
   <!-- Pantalla 3: mesa -->
   <section id="mesa" class="pantalla ancha" hidden>
-    <div class="barra"><span>Mesa <b id="codigoMesa"></b></span><span id="bote"></span><button id="btnSalir" class="sec">Salir</button></div>
-    <p id="mensaje"></p>
-    <div id="comunes" class="cartas"></div>
-    <div id="jugadores"></div>
-    <h3>Tus cartas</h3>
-    <div id="misCartas" class="cartas"></div>
-    <div id="acciones" hidden>
-      <button id="btnRetirarse" class="sec">Retirarse</button>
-      <button id="btnIgualar"></button>
-      <input id="montoSubir" type="number" placeholder="Subir a…">
-      <button id="btnSubir">Subir</button>
+    <header class="barra">
+      <strong class="marca">Poker Friends</strong>
+      <span>Mesa <b id="codigoMesa"></b></span>
+      <div class="fila"><button id="btnInvitar" class="sec">Invitar</button><button id="btnSalir" class="sec">Salir</button></div>
+    </header>
+
+    <div class="mesaWrap">
+      <div class="fieltro">
+        <div class="centro">
+          <div class="pozo"><span class="ficha"></span>Bote <b id="bote">0</b></div>
+          <div id="comunes" class="cartas"></div>
+          <p id="mensaje"></p>
+        </div>
+      </div>
+      <div id="jugadores"></div>
     </div>
-    <button id="btnIniciar" hidden>Repartir nueva mano</button>
+
+    <div class="panel">
+      <div class="mano">
+        <div id="misCartas" class="cartas"></div>
+        <p id="manoActual"></p>
+      </div>
+      <div id="acciones" hidden>
+        <button id="btnRetirarse" class="rojo">Retirarse</button>
+        <button id="btnIgualar" class="verde"></button>
+        <div class="subir">
+          <input id="montoSubir" type="number" placeholder="Subir a…">
+          <button id="btnMitad" class="sec chico">½ Bote</button>
+          <button id="btnBote" class="sec chico">Bote</button>
+          <button id="btnSubir">Subir</button>
+        </div>
+        <button id="btnAllin" class="allin"></button>
+      </div>
+      <button id="btnIniciar" hidden>Repartir nueva mano</button>
+    </div>
+    <small class="aviso">Fichas virtuales sin valor real. Juego solo por diversión.</small>
   </section>
 
   <script type="module" src="app.js"></script>
