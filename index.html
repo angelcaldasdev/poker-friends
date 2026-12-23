@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poker Friends</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Pantalla 1: inicio de sesión -->
+  <section id="login" class="pantalla">
+    <h1>Poker Friends</h1>
+    <p>Texas Hold'em con tus amigos, en tiempo real.</p>
+    <button id="btnGoogle" class="google">Continuar con Google</button>
+    <input id="nombre" placeholder="Tu nombre (solo para crear cuenta)">
+    <input id="correo" type="email" placeholder="Correo">
+    <input id="clave" type="password" placeholder="Contraseña (mínimo 6 caracteres)">
+    <div class="fila"><button id="btnEntrar">Entrar</button><button id="btnRegistrar" class="sec">Crear cuenta</button></div>
+  </section>
+
+  <!-- Pantalla 2: lobby -->
+  <section id="lobby" class="pantalla" hidden>
+    <h2 id="saludo"></h2>
+    <button id="btnCrear">Crear mesa nueva</button>
+    <div class="fila"><input id="codigo" placeholder="Código de mesa" maxlength="5"><button id="btnUnirse">Unirme</button></div>
+    <button id="btnSalirCuenta" class="sec">Cerrar sesión</button>
+  </section>
+
+  <!-- Pantalla 3: mesa -->
+  <section id="mesa" class="pantalla ancha" hidden>
+    <div class="barra"><span>Mesa <b id="codigoMesa"></b></span><span id="bote"></span><button id="btnSalir" class="sec">Salir</button></div>
+    <p id="mensaje"></p>
+    <div id="comunes" class="cartas"></div>
+    <div id="jugadores"></div>
+    <h3>Tus cartas</h3>
+    <div id="misCartas" class="cartas"></div>
+    <div id="acciones" hidden>
+      <button id="btnRetirarse" class="sec">Retirarse</button>
+      <button id="btnIgualar"></button>
+      <input id="montoSubir" type="number" placeholder="Subir a…">
+      <button id="btnSubir">Subir</button>
+    </div>
+    <button id="btnIniciar" hidden>Repartir nueva mano</button>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
