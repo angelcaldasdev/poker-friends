@@ -11,7 +11,6 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Pantalla 1: inicio de sesión -->
   <section id="login" class="pantalla">
     <img class="logo" src="logo.svg" alt="Logo de Poker Friends">
     <h1>Poker Friends</h1>
@@ -24,11 +23,10 @@
     <small class="aviso">Fichas virtuales sin valor real. Solo diversión.</small>
   </section>
 
-  <!-- Pantalla 2: lobby -->
   <section id="lobby" class="pantalla" hidden>
     <div class="perfil">
       <button id="btnAvatar" class="avatarBtn" title="Cambiar avatar"></button>
-      <div><h2 id="saludo"></h2><span class="monedas">🪙 <b id="monedas">0</b> monedas</span><small id="recarga"></small></div>
+      <div><h2 id="saludo"></h2><span class="monedas"><span class="ficha"></span> <b id="monedas">0</b> monedas</span><small id="recarga"></small></div>
     </div>
     <div id="selectorAvatar" class="avatares" hidden></div>
     <button id="btnCrear">Crear mesa nueva</button>
@@ -36,14 +34,12 @@
     <button id="btnSalirCuenta" class="sec">Cerrar sesión</button>
   </section>
 
-  <!-- Pantalla 3: mesa -->
   <section id="mesa" class="pantalla ancha" hidden>
     <header class="barra">
       <strong class="marca"><img src="logo.svg" width="28" height="28" alt="">Poker Friends</strong>
       <span>Mesa <b id="codigoMesa"></b></span>
       <div class="fila"><button id="btnInvitar" class="sec">Invitar</button><button id="btnSalir" class="sec">Salir</button></div>
     </header>
-
     <div class="mesaWrap">
       <div class="fieltro">
         <div class="centro">
@@ -54,7 +50,6 @@
       </div>
       <div id="jugadores"></div>
     </div>
-
     <div class="panel">
       <div class="mano">
         <div id="misCartas" class="cartas"></div>
@@ -71,6 +66,11 @@
         </div>
         <button id="btnAllin" class="allin"></button>
       </div>
+      <div id="previas" class="fila" hidden>
+        <button class="sec" data-p="pasar">Pasar / Retirarse</button>
+        <button class="sec" data-p="igualar">Igualar</button>
+        <button class="sec" data-p="allin">All-in</button>
+      </div>
       <button id="btnIniciar" hidden>Repartir nueva mano</button>
     </div>
     <small class="aviso">Fichas virtuales sin valor real. Juego solo por diversión.</small>
@@ -78,10 +78,9 @@
 
   <footer class="pie">
     <span>© <span id="anio"></span> Poker Friends. Todos los derechos reservados.</span>
-    <span class="arco">Hecho por
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e8b341" stroke-width="2.5" stroke-linecap="round"><path d="M3 20a9 9 0 0 1 18 0"/><circle cx="12" cy="20" r="1.5" fill="#e8b341"/></svg>
-      <b>ArcoDev</b></span>
+    <span>Hecho por <b>ArcoDev</b></span>
   </footer>
+  <button id="btnArriba" title="Volver arriba" aria-label="Volver arriba">↑</button>
   <script type="module" src="app.js"></script>
 </body>
 </html>
