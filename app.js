@@ -37,20 +37,29 @@ $('btnRegistrar').onclick = async () => {
   } catch (e) { avisar(e); }
 };
 $('btnSalirCuenta').onclick = () => signOut(auth);
-$('btnSalir').onclick = () => location.reload();
+$('btnSalir').onclick = async () => { // al salir, tus fichas vuelven a tu bolsa de monedas
+  const yo = m && m.jugadores.find(j => j.uid == usuario.uid);
+  if (yo && !confirm(`Al salir recuperas ${yo.fichas} monedas. ¿Salir de la mesa?`)) return;
+  if (yo) {
+    if (esHost) await procesar({ data: () => ({ tipo: 'salir', uid: usuario.uid }) }); else await enviar('salir');
+    perfil.monedas += yo.fichas; await guardarPerfil();
+  }
+  location.reload();
+};
 onAuthStateChanged(auth, u => {
   usuario = u;
-  if (u) { $('saludo').textContent = 'Hola, ' + nombreDe(u); mostrar('lobby'); } else mostrar('login');
+  if (u) { $('saludo').textContent = 'Hola, ' + nombreDe(u); mostrar('lobby'); cargarPerfil().catch(avisar); } else mostrar('login');
 });
 
 // ---------- Lobby ----------
-const nuevoJugador = u => ({ uid: u.uid, nombre: nombreDe(u), fichas: 1000, ronda: 0, total: 0, doblado: true, allin: false, actuo: false });
+const nuevoJugador = (u, avatar = '') => ({ uid: u.uid, nombre: nombreDe(u), avatar, foto: u.photoURL || '', fichas: ENTRADA, ronda: 0, total: 0, doblado: true, allin: false, actuo: false });
 
 $('btnCrear').onclick = async () => {
   try {
     codigo = Math.random().toString(36).slice(2, 7).toUpperCase();
     esHost = true;
-    await setDoc(refMesa(), { anfitrion: usuario.uid, estado: 'espera', fase: '', jugadores: [nuevoJugador(usuario)],
+    if (!await pagarEntrada()) return;
+    await setDoc(refMesa(), { anfitrion: usuario.uid, estado: 'espera', fase: '', jugadores: [nuevoJugador(usuario, perfil.avatar)],
       comunitarias: [], reveladas: {}, bote: 0, apuesta: 0, turno: -1, boton: -1, mensaje: 'Comparte el código con tus amigos y reparte cuando estén listos.' });
     entrar();
   } catch (e) { avisar(e); }
@@ -63,7 +72,7 @@ $('btnUnirse').onclick = async () => {
     if (!s.exists()) return alert('Esa mesa no existe. Revisa el código.');
     esHost = s.data().anfitrion == usuario.uid; // si el anfitrión recarga, vuelve a ser crupier
     if (!s.data().jugadores.some(j => j.uid == usuario.uid))
-      await addDoc(collection(refMesa(), 'acciones'), { tipo: 'unirse', uid: usuario.uid, nombre: nombreDe(usuario), ts: serverTimestamp() });
+      { if (!await pagarEntrada()) return; await addDoc(collection(refMesa(), 'acciones'), { tipo: 'unirse', uid: usuario.uid, nombre: nombreDe(usuario), avatar: perfil.avatar, foto: usuario.photoURL || '', ts: serverTimestamp() }); }
     entrar();
   } catch (e) { avisar(e); }
 };
@@ -133,10 +142,16 @@ async function procesar(d) {
   const a = d.data();
   try {
     if (a.tipo == 'unirse') {
-      if (!m.jugadores.some(j => j.uid == a.uid)) m.jugadores.push({ ...nuevoJugador({ uid: a.uid, displayName: a.nombre }) });
+      if (!m.jugadores.some(j => j.uid == a.uid)) m.jugadores.push(nuevoJugador({ uid: a.uid, displayName: a.nombre, photoURL: a.foto }, a.avatar));
+      await publicar();
+    } else if (a.tipo == 'salir') { // el jugador se va: se retira de la mano y su mesa queda en 0
+      const j = m.jugadores.find(x => x.uid == a.uid);
+      if (j && m.estado == 'mano' && m.jugadores[m.turno] == j) await jugar({ uid: a.uid, tipo: 'retirarse' });
+      if (j) { j.doblado = true; j.fichas = 0; }
+      if (m.estado == 'mano' && m.jugadores.filter(x => !x.doblado).length == 1) showdown();
       await publicar();
     } else if (m.estado == 'mano') await jugar(a);
-  } finally { await deleteDoc(d.ref); }
+  } finally { if (d.ref) await deleteDoc(d.ref); }
 }
 
 async function iniciarMano() {
@@ -234,7 +249,7 @@ function render() {
     const etiqueta = j.allin ? '<em class="etiqueta">ALL-IN</em>' : (j.doblado && m.estado == 'mano' ? '<em class="etiqueta gris">Fuera</em>' : '');
     asientos += `<div class="asiento ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
       <div class="cartasAsiento">${cartasAsiento}</div>
-      <div class="avatar" style="background:${colorDe(j.nombre)}">${esc(j.nombre[0].toUpperCase())}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
+      <div class="avatar" style="background:${colorDe(j.nombre)}">${avatarHtml(j.avatar, j.foto, j.nombre)}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
       <div class="placa"><span>${esc(j.nombre)}</span><strong>${j.fichas}</strong></div>${etiqueta}</div>`;
     if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
   });
@@ -260,3 +275,45 @@ $('btnBote').onclick = () => $('montoSubir').value = m.apuesta + m.bote;
 $('btnInvitar').onclick = () => navigator.clipboard.writeText(`${location.origin}${location.pathname}?mesa=${codigo}`).then(() => alert('Enlace copiado. Compártelo con tus amigos.'));
 const mesaEnlace = new URLSearchParams(location.search).get('mesa'); // si entran por el enlace, el código ya viene escrito
 if (mesaEnlace) $('codigo').value = mesaEnlace.toUpperCase();
+
+// ---------- Perfil y monedas (se guardan en Firestore: usuarios/{uid}) ----------
+const ENTRADA = 1000, TOPE = 5000, RECARGA = 500, CADA_MS = 2 * 3600 * 1000; // cada 2 h: +500 monedas, hasta 5000
+const AVATARES = ['😎', '🤠', '🦊', '🐼', '🦁', '🐯', '🐸', '👑', '🦄', '🐙', '🤖', '👽'];
+let perfil = null;
+const refPerfil = () => doc(db, 'usuarios', usuario.uid);
+const guardarPerfil = () => setDoc(refPerfil(), perfil);
+const avatarHtml = (a, foto, nombre) => a == 'foto' && foto ? `<img src="${esc(foto)}" alt="" referrerpolicy="no-referrer">` : (a ? esc(a) : esc((nombre || '?')[0].toUpperCase()));
+
+async function cargarPerfil() {
+  const s = await getDoc(refPerfil()), ahora = Date.now();
+  perfil = s.exists() ? s.data() : { monedas: TOPE, ultimaRecarga: ahora, avatar: usuario.photoURL ? 'foto' : '😎' };
+  const periodos = Math.floor((ahora - perfil.ultimaRecarga) / CADA_MS); // recargas acumuladas desde la última vez
+  if (periodos > 0) {
+    perfil.monedas = Math.max(perfil.monedas, Math.min(perfil.monedas + periodos * RECARGA, TOPE));
+    perfil.ultimaRecarga += periodos * CADA_MS;
+  }
+  await guardarPerfil();
+  $('selectorAvatar').innerHTML = (usuario.photoURL ? ['foto'] : []).concat(AVATARES)
+    .map(a => `<button class="op" data-a="${a}" title="Elegir avatar">${avatarHtml(a, usuario.photoURL, nombreDe(usuario))}</button>`).join('');
+  pintarPerfil();
+}
+
+function pintarPerfil() {
+  $('monedas').textContent = perfil.monedas;
+  $('btnAvatar').innerHTML = avatarHtml(perfil.avatar, usuario.photoURL, nombreDe(usuario));
+  const falta = Math.max(0, perfil.ultimaRecarga + CADA_MS - Date.now());
+  $('recarga').textContent = `Próxima recarga: +${RECARGA} en ${Math.floor(falta / 3600000)} h ${Math.floor(falta % 3600000 / 60000)} min (hasta ${TOPE})`;
+}
+setInterval(() => perfil && usuario && pintarPerfil(), 60000);
+
+async function pagarEntrada() { // descuenta la entrada a la mesa de tu bolsa
+  if (perfil.monedas < ENTRADA) { alert(`Necesitas ${ENTRADA} monedas para sentarte. Tienes ${perfil.monedas}. Espera la próxima recarga.`); return false; }
+  perfil.monedas -= ENTRADA; await guardarPerfil(); pintarPerfil(); return true;
+}
+
+$('btnAvatar').onclick = () => { $('selectorAvatar').hidden = !$('selectorAvatar').hidden; };
+$('selectorAvatar').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  perfil.avatar = b.dataset.a; await guardarPerfil(); pintarPerfil(); $('selectorAvatar').hidden = true;
+};
+$('anio').textContent = new Date().getFullYear(); // año del pie de página
