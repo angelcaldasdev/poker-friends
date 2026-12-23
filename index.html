@@ -48,6 +48,7 @@
           <p id="mensaje"></p>
         </div>
       </div>
+      <img class="crupier" src="crupier.svg" alt="Crupier">
       <div id="jugadores"></div>
     </div>
     <div class="panel">
@@ -56,15 +57,18 @@
         <p id="manoActual"></p>
       </div>
       <div id="acciones" hidden>
+        <div class="apostar">
+          <label><span class="ficha"></span><input id="montoSubir" type="number" aria-label="Fichas a apostar"></label>
+          <small id="rango"></small>
+          <button id="btnAllin" class="preset">All in</button>
+          <button id="btnBote" class="preset">Bote</button>
+          <button id="btnMitad" class="preset">½ Bote</button>
+          <input id="barra" type="range" step="1" aria-label="Barra de apuesta">
+          <div class="fila"><button id="btnMenos" class="preset">−</button><button id="btnMas" class="preset">+</button></div>
+        </div>
         <button id="btnRetirarse" class="rojo">Retirarse</button>
         <button id="btnIgualar" class="verde"></button>
-        <div class="subir">
-          <input id="montoSubir" type="number" placeholder="Subir a…">
-          <button id="btnMitad" class="sec chico">½ Bote</button>
-          <button id="btnBote" class="sec chico">Bote</button>
-          <button id="btnSubir">Subir</button>
-        </div>
-        <button id="btnAllin" class="allin"></button>
+        <button id="btnSubir">Subir</button>
       </div>
       <div id="previas" class="fila" hidden>
         <button class="sec" data-p="pasar">Pasar / Retirarse</button>
