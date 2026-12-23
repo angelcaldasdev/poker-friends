@@ -95,3 +95,16 @@ body{flex-direction:column;align-items:center}
 .pie{width:100%;max-width:980px;margin-top:auto;padding:1.2rem 0 .3rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font-size:.8rem;opacity:.75;border-top:1px solid #222836}
 .arco{display:flex;align-items:center;gap:.4rem}
 .arco b{color:var(--oro);letter-spacing:.02em}
+
+/* Sello ArcoDev y separación */
+.pantalla{margin:auto 0 2.5rem}
+.pie{width:calc(100% + 2rem);max-width:none;margin:auto -1rem -1rem;padding:1rem max(1rem,calc(50% - 490px));background:var(--panel);border-top:1px solid #2b3240;opacity:1;color:#aab1bf}
+.pie b{color:var(--oro)}
+#btnArriba{position:fixed;right:1rem;bottom:3.8rem;width:42px;height:42px;padding:0;border-radius:50%}
+/* Ficha de casino */
+.ficha{display:inline-block;width:18px;height:18px;border:0;border-radius:50%;vertical-align:-3px;background:radial-gradient(circle,var(--ficha) 0 34%,#fff 36% 46%,transparent 48%),repeating-conic-gradient(#fff 0 20deg,#1679b8 20deg 60deg)}
+/* Reloj y jugadas marcadas */
+.reloj{display:block;width:70px;height:5px;border-radius:9px;background:var(--oro);transform-origin:left;animation:correr 15s linear forwards}
+@keyframes correr{to{transform:scaleX(0);background:var(--rojo)}}
+#previas,.subir{flex-wrap:wrap;justify-content:center}
+#previas .marcado{background:var(--oro);color:var(--tinta)}
