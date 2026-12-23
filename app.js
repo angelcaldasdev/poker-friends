@@ -108,12 +108,10 @@ function evaluar5(c) {
   return [cat, ...(alta ? [alta] : rangos)];
 }
 const comparar = (a, b) => { for (let i = 0; i < 6; i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
-function mejorMano(c) {
+function mejorMano(c) { // mejor jugada con 5, 6 o 7 cartas: va quitando una carta hasta quedar en 5
+  if (c.length == 5) return evaluar5(c);
   let mejor = null;
-  for (let i = 0; i < 7; i++) for (let k = i + 1; k < 7; k++) { // descarta 2 de las 7 cartas
-    const p = evaluar5(c.filter((_, x) => x != i && x != k));
-    if (!mejor || comparar(p, mejor) > 0) mejor = p;
-  }
+  c.forEach((_, i) => { const p = mejorMano(c.filter((_, x) => x != i)); if (!mejor || comparar(p, mejor) > 0) mejor = p; });
   return mejor;
 }
 
@@ -208,23 +206,57 @@ function showdown() { // reparte el bote principal y los botes secundarios (all-
   m.estado = 'fin'; m.fase = 'showdown'; m.turno = -1; m.mensaje = txt.join(' · ');
 }
 
-// ---------- Pantalla de la mesa ----------
+// ---------- Pantalla de la mesa (estilo sala profesional) ----------
+const colorDe = n => `hsl(${[...n].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360} 55% 40%)`; // color único por nombre
+const dorso = '<span class="carta dorso chica"></span>';
+
+function describirMano(cartas) { // texto con la jugada actual: pareja, trío, escalera...
+  if (cartas.length == 2) return cartas[0] % 13 == cartas[1] % 13 ? 'Pareja' : 'Carta alta';
+  const nombre = NOMBRES[mejorMano(cartas)[0]];
+  return nombre[0].toUpperCase() + nombre.slice(1);
+}
+
 function render() {
   if (!m) return;
   $('codigoMesa').textContent = codigo;
-  $('bote').textContent = 'Bote: ' + m.bote;
+  $('bote').textContent = m.bote;
   $('mensaje').textContent = m.mensaje || '';
   $('comunes').innerHTML = m.comunitarias.map(c => carta(c)).join('');
+
+  // Asientos en óvalo: yo siempre abajo, los demás giran alrededor de la mesa
+  const n = m.jugadores.length, yo = Math.max(0, m.jugadores.findIndex(j => j.uid == usuario.uid));
+  let asientos = '', apuestas = '';
+  m.jugadores.forEach((j, i) => {
+    const ang = Math.PI / 2 + ((i - yo + n) % n) * 2 * Math.PI / n;
+    const x = 50 + 43 * Math.cos(ang), y = 50 + 40 * Math.sin(ang);
+    const enMano = m.estado == 'mano' && !j.doblado, rev = m.reveladas[j.uid];
+    const cartasAsiento = rev ? rev.map(c => carta(c, true)).join('') : (enMano && j.uid != usuario.uid ? dorso + dorso : '');
+    const etiqueta = j.allin ? '<em class="etiqueta">ALL-IN</em>' : (j.doblado && m.estado == 'mano' ? '<em class="etiqueta gris">Fuera</em>' : '');
+    asientos += `<div class="asiento ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
+      <div class="cartasAsiento">${cartasAsiento}</div>
+      <div class="avatar" style="background:${colorDe(j.nombre)}">${esc(j.nombre[0].toUpperCase())}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
+      <div class="placa"><span>${esc(j.nombre)}</span><strong>${j.fichas}</strong></div>${etiqueta}</div>`;
+    if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
+  });
+  $('jugadores').innerHTML = asientos + apuestas;
+
+  // Panel inferior: mis cartas, mi jugada actual y los botones
   $('misCartas').innerHTML = misCartas.map(c => carta(c)).join('');
-  $('jugadores').innerHTML = m.jugadores.map((j, i) => `
-    <div class="jugador ${i == m.turno ? 'turno' : ''} ${j.doblado ? 'fuera' : ''}">
-      <b>${esc(j.nombre)}</b>${i == m.boton ? ' (D)' : ''}<br>
-      Fichas: ${j.fichas}${j.ronda ? ' · apuesta ' + j.ronda : ''}${j.allin ? ' · ALL-IN' : ''}
-      <div class="cartas" style="min-height:0">${(m.reveladas[j.uid] || []).map(c => carta(c, true)).join('')}</div>
-    </div>`).join('');
-  const turnoDe = m.jugadores[m.turno];
-  const miTurno = m.estado == 'mano' && turnoDe && turnoDe.uid == usuario.uid;
+  $('manoActual').textContent = m.estado != 'espera' && misCartas.length ? 'Tu jugada: ' + describirMano([...misCartas, ...m.comunitarias]) : '';
+  const t = m.jugadores[m.turno], miTurno = m.estado == 'mano' && t && t.uid == usuario.uid;
   $('acciones').hidden = !miTurno;
-  if (miTurno) { const falta = m.apuesta - turnoDe.ronda; $('btnIgualar').textContent = falta > 0 ? 'Igualar ' + Math.min(falta, turnoDe.fichas) : 'Pasar'; }
+  if (miTurno) {
+    const falta = m.apuesta - t.ronda;
+    $('btnIgualar').textContent = falta > 0 ? 'Igualar ' + Math.min(falta, t.fichas) : 'Pasar';
+    $('btnAllin').textContent = 'ALL-IN ' + t.fichas;
+  }
   $('btnIniciar').hidden = !(esHost && m.estado != 'mano' && m.jugadores.filter(j => j.fichas > 0).length > 1);
 }
+
+// ---------- Botones nuevos ----------
+$('btnAllin').onclick = () => enviar('subir', 999999); // el motor limita la subida a tus fichas = all-in
+$('btnMitad').onclick = () => $('montoSubir').value = m.apuesta + Math.round(m.bote / 2);
+$('btnBote').onclick = () => $('montoSubir').value = m.apuesta + m.bote;
+$('btnInvitar').onclick = () => navigator.clipboard.writeText(`${location.origin}${location.pathname}?mesa=${codigo}`).then(() => alert('Enlace copiado. Compártelo con tus amigos.'));
+const mesaEnlace = new URLSearchParams(location.search).get('mesa'); // si entran por el enlace, el código ya viene escrito
+if (mesaEnlace) $('codigo').value = mesaEnlace.toUpperCase();
