@@ -127,3 +127,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #btnArriba{right:auto;left:1rem}
 @media(max-width:1200px){.apostar{position:static;width:100%;max-width:300px}
 #barra{writing-mode:horizontal-tb;direction:ltr;width:100%;height:28px}}
+
+/* ===== Cartas y reloj de 25 s ===== */
+.reloj{animation-duration:25s}
+.carta{position:relative;background:linear-gradient(160deg,#fff,#f1e9d6);border:1px solid #cbbf9f;border-radius:8px}
+.carta i{position:absolute;top:4%;left:7%;font-style:normal;font-size:.68em;line-height:1;text-align:center}
+.carta i.abajo{top:auto;left:auto;bottom:4%;right:7%;transform:rotate(180deg)}
+.carta em{font-style:normal;font-size:1.5em;line-height:1}
+.carta.as em{font-size:2.1em}
+.carta svg{width:56%;fill:#d79a1e;stroke:currentColor;stroke-width:1;stroke-linejoin:round}
+.carta.figura::after{content:"";position:absolute;inset:14% 22%;border:1px solid #d79a1e;border-radius:4px}
+.carta.dorso{background:repeating-linear-gradient(45deg,var(--vino) 0 4px,#5d1520 4px 8px);border:2px solid var(--marfil);box-shadow:inset 0 0 0 2px var(--oro),0 3px 8px #0006}
