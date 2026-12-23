@@ -108,3 +108,22 @@ body{flex-direction:column;align-items:center}
 @keyframes correr{to{transform:scaleX(0);background:var(--rojo)}}
 #previas,.subir{flex-wrap:wrap;justify-content:center}
 #previas .marcado{background:var(--oro);color:var(--tinta)}
+
+/* ===== Mesa y apuestas estilo sala de juego ===== */
+.fieltro{border-color:#6b3f22;box-shadow:0 0 0 4px #e8b341,inset 0 0 60px rgba(0,0,0,.5),0 25px 50px rgba(0,0,0,.5)}
+.centro{top:59%}
+.crupier{position:absolute;left:50%;top:-2%;width:15%;transform:translateX(-50%);filter:drop-shadow(0 6px 8px #0008);pointer-events:none}
+.voladora{position:absolute;z-index:5;pointer-events:none}
+#acciones>button{min-width:130px;border-radius:99px;font-size:1.05rem;box-shadow:0 4px 0 #0006}
+#acciones>.rojo{background:#d93a76}
+#acciones>.verde{background:#0f9f95}
+button:disabled{opacity:.45;cursor:not-allowed}
+.apostar{position:fixed;right:1rem;bottom:4.5rem;z-index:8;width:130px;display:flex;flex-direction:column;align-items:center;gap:.4rem;padding:.6rem;background:#4a2618;border:3px solid #e8b341;border-radius:16px}
+.apostar label{display:flex;align-items:center;gap:.3rem;width:100%}
+.apostar label input{width:100%;padding:.4rem;text-align:center;font-weight:700}
+.preset{width:100%;padding:.45rem;background:#f4c65d}
+#barra{writing-mode:vertical-lr;direction:rtl;height:130px;width:28px;flex:none;padding:0;accent-color:#2ecc71}
+#rango{color:#ffd0d0}
+#btnArriba{right:auto;left:1rem}
+@media(max-width:1200px){.apostar{position:static;width:100%;max-width:300px}
+#barra{writing-mode:horizontal-tb;direction:ltr;width:100%;height:28px}}
