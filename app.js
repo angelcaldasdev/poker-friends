@@ -5,6 +5,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+import { celebrar, limpiarVictoria } from "./efectos.js";
+
 const app = initializeApp({
   apiKey: "AIzaSyBkGo9d_9tb_1psGy6C-2EXJ0OZh1Tmx64",
   authDomain: "poker-friends-f749f.firebaseapp.com",
@@ -96,7 +98,7 @@ function enviar(tipo, monto = 0) {
     .catch(e => { enviado = null; render(); avisar(e); });
 }
 // El monto de la barra son las fichas que vas a poner en esta jugada
-let preparada, previos = {}, manoFichas;
+let preparada, previos = {}, manoFichas, celebrado;
 const yoMismo = () => m.jugadores.find(x => x.uid == usuario.uid);
 const limites = j => ({ min: Math.min(m.apuesta - j.ronda + 20, j.fichas), max: j.fichas });
 function revisar() {
@@ -238,6 +240,7 @@ async function iniciarMano() {
   }
   m.turno = siguiente(bb);
   m.mensaje = 'Nueva mano. Ciegas 10 / 20.';
+  m.ganadores = [];
   if (m.turno < 0) return avanzar();
   await publicar();
 }
@@ -281,6 +284,7 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
   const vivos = m.jugadores.filter(j => !j.doblado), pts = {}, txt = [];
   if (vivos.length > 1) vivos.forEach(j => { pts[j.uid] = mejorMano([...manosMem[j.uid], ...m.comunitarias]); m.reveladas[j.uid] = manosMem[j.uid]; });
   let previo = 0;
+  const premios = {};
   for (const nivel of [...new Set(vivos.map(j => j.total))].sort((a, b) => a - b)) {
     const pozo = m.jugadores.reduce((s, j) => s + Math.min(j.total, nivel) - Math.min(j.total, previo), 0);
     const elegibles = vivos.filter(j => j.total >= nivel);
@@ -288,8 +292,14 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
     const gan = top ? elegibles.filter(j => comparar(pts[j.uid], top) == 0) : elegibles;
     gan.forEach((j, i) => j.fichas += Math.floor(pozo / gan.length) + (i == 0 ? pozo % gan.length : 0));
     txt.push(`${gan.map(j => j.nombre).join(' y ')} gana${gan.length > 1 ? 'n' : ''} ${pozo}` + (top ? ` con ${NOMBRES[top[0]]}` : ''));
+    if (vivos.length == 1 || m.jugadores.filter(j => j.total > previo).length > 1) // no contar devoluciones
+      gan.forEach((j, i) => {
+        const g = premios[j.uid] ||= { uid: j.uid, nombre: j.nombre, monto: 0, mano: top ? 'con ' + NOMBRES[top[0]] : '(los demás se retiraron)' };
+        g.monto += Math.floor(pozo / gan.length) + (i == 0 ? pozo % gan.length : 0);
+      });
     previo = nivel;
   }
+  m.ganadores = Object.values(premios);
   m.estado = 'fin'; m.fase = 'showdown'; m.turno = -1; m.mensaje = txt.join(' · ');
 }
 
@@ -316,12 +326,14 @@ function render() {
   // Asientos en óvalo: yo siempre abajo
   const n = m.jugadores.length, yo = Math.max(0, m.jugadores.findIndex(j => j.uid == usuario.uid));
   let asientos = '', apuestas = '';
+  const lugar = {};
   if (m.mano !== manoFichas) { manoFichas = m.mano; previos = {}; }
   m.jugadores.forEach((j, i) => {
     let giro = ((i - yo + n) % n) * 360 / n;
     if (giro > 180) giro -= 360;
     const ang = (90 + giro * .75) * Math.PI / 180; // deja libre arriba para la crupier
     const x = 50 + 43 * Math.cos(ang), y = 50 + 40 * Math.sin(ang);
+    lugar[j.uid] = { x, y };
     if (j.total > (previos[j.uid] || 0)) volar(x, y);
     previos[j.uid] = j.total;
     const enMano = m.estado == 'mano' && !j.doblado, rev = m.reveladas[j.uid];
@@ -335,6 +347,11 @@ function render() {
     if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
   });
   $('jugadores').innerHTML = asientos + apuestas;
+  if (m.estado == 'mano') limpiarVictoria();
+  else if (m.estado == 'fin' && m.ganadores?.length && celebrado !== m.mano) {
+    celebrado = m.mano;
+    celebrar(m.ganadores.map(g => ({ ...g, ...lugar[g.uid] })));
+  }
 
   // Panel inferior
   $('misCartas').innerHTML = misCartas.map(c => carta(c)).join('');
@@ -410,3 +427,104 @@ $('selectorAvatar').onclick = async e => {
   perfil.avatar = b.dataset.a; await guardarPerfil(); pintarPerfil(); $('selectorAvatar').hidden = true;
 };
 $('anio').textContent = new Date().getFullYear();
+
+// Sonidos (generados con Web Audio, sin archivos) y celebración del ganador
+let ctx, musica, siguiente = 0, pulso = 0, silencio = false;
+document.head.insertAdjacentHTML('beforeend', `<style>
+.victoria{position:absolute;left:50%;top:55%;z-index:20;transform:translate(-50%,-50%);width:min(90%,520px);text-align:center;pointer-events:none;background:#0b0e13ee;border:3px solid var(--oro);border-radius:20px;padding:1rem;box-shadow:0 0 50px var(--oro);animation:entra .5s cubic-bezier(.2,1.6,.4,1)}
+.victoria h2{font-size:clamp(1.5rem,5vw,2.6rem);color:var(--oro);margin:0}
+.victoria p{margin:.3rem 0;font-size:1.2rem;font-weight:700}
+@keyframes entra{from{transform:translate(-50%,-50%) scale(.3);opacity:0}}
+.confeti{position:fixed;top:-12px;width:9px;height:14px;z-index:30;pointer-events:none}
+#btnSonido{position:fixed;left:1rem;bottom:7rem;z-index:25;width:42px;height:42px;padding:0;border-radius:50%}
+</style>`);
+
+function nota(freq, t, dur, vol, tipo = 'sine', salida = musica) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = tipo; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + .02);
+  g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(salida);
+  o.start(t); o.stop(t + dur);
+}
+function escobilla(t, vol) { // platillo suave
+  const b = ctx.createBuffer(1, ctx.sampleRate * .15, ctx.sampleRate), d = b.getChannelData(0);
+  d.forEach((_, i) => d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2);
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = b; f.type = 'highpass'; f.frequency.value = 6000; g.gain.value = vol;
+  s.connect(f).connect(g).connect(musica); s.start(t);
+}
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+// Jazz: ii-V-I-VI con bajo caminante y acordes con swing
+const ACORDES = [[62, 65, 69, 72], [59, 65, 69, 74], [60, 64, 67, 71], [61, 64, 67, 70]];
+const BAJO = [[38, 41, 45, 44], [43, 47, 50, 49], [36, 40, 43, 44], [45, 43, 40, 39]];
+function tocar() {
+  if (document.getElementById('mesa').hidden) return;
+  if (siguiente < ctx.currentTime) siguiente = ctx.currentTime + .05;
+  while (siguiente < ctx.currentTime + 1.2) {
+    const c = (pulso >> 2) % 4, b = pulso % 4, t = siguiente;
+    nota(hz(BAJO[c][b]), t, .55, .22, 'triangle');
+    escobilla(t, .06);
+    if (b % 2) {
+      escobilla(t + .4, .04);
+      ACORDES[c].forEach(n => nota(hz(n), t + .4, .5, .025));
+    }
+    siguiente += .6; pulso++;
+  }
+}
+addEventListener('pointerdown', () => { // el navegador exige un clic antes de sonar
+  if (ctx) return ctx.resume();
+  ctx = new AudioContext();
+  musica = ctx.createGain();
+  musica.gain.value = silencio ? 0 : .7;
+  musica.connect(ctx.destination);
+  setInterval(tocar, 200);
+});
+
+const boton = document.createElement('button');
+boton.id = 'btnSonido'; boton.title = 'Activar o silenciar sonido'; boton.textContent = '🔊';
+boton.onclick = () => {
+  silencio = !silencio;
+  boton.textContent = silencio ? '🔇' : '🔊';
+  if (musica) musica.gain.value = silencio ? 0 : .7;
+};
+document.body.append(boton);
+
+export function limpiarVictoria() {
+  document.querySelector('.victoria')?.remove();
+}
+
+export function celebrar(ganadores) {
+  limpiarVictoria();
+  const mesa = document.querySelector('.mesaWrap'), caja = document.createElement('div');
+  caja.className = 'victoria';
+  ganadores.forEach(g => {
+    const h = document.createElement('h2'), p = document.createElement('p');
+    h.textContent = `🏆 ¡${g.nombre} gana!`;
+    p.textContent = `+${g.monto} fichas ${g.mano}`;
+    caja.append(h, p);
+    for (let k = 0; k < 14; k++) { // fichas del bote hacia el ganador
+      const f = document.createElement('span');
+      f.className = 'ficha voladora';
+      mesa.append(f);
+      f.animate([{ left: '50%', top: '55%' }, { left: `${g.x + (k % 5 - 2) * 1.5}%`, top: `${g.y + (k % 3) * 2}%` }],
+        { duration: 1000, delay: k * 90, easing: 'ease-in', fill: 'both' }).onfinish = () => setTimeout(() => f.remove(), 800);
+    }
+  });
+  mesa.append(caja);
+  setTimeout(() => caja.remove(), 6000);
+  for (let k = 0; k < 80; k++) {
+    const c = document.createElement('i');
+    c.className = 'confeti';
+    c.style.cssText = `left:${Math.random() * 100}vw;background:hsl(${Math.random() * 360} 90% 60%)`;
+    document.body.append(c);
+    c.animate([{ transform: 'none' }, { transform: `translateY(105vh) rotate(${Math.random() * 900}deg)` }],
+      { duration: 2000 + Math.random() * 2000, fill: 'both' }).onfinish = () => c.remove();
+  }
+  if (ctx && !silencio) { // fanfarria
+    const t = ctx.currentTime;
+    [72, 76, 79, 84].forEach((n, i) => nota(hz(n), t + i * .12, .4, .2, 'square', ctx.destination));
+    [72, 76, 79, 84].forEach(n => nota(hz(n), t + .55, 1.3, .12, 'sawtooth', ctx.destination));
+  }
+}
