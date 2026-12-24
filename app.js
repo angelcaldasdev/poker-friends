@@ -297,7 +297,9 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
     const top = vivos.length > 1 ? elegibles.map(j => pts[j.uid]).reduce((a, b) => comparar(a, b) >= 0 ? a : b) : null;
     const gan = top ? elegibles.filter(j => comparar(pts[j.uid], top) == 0) : elegibles;
     gan.forEach((j, i) => j.fichas += Math.floor(pozo / gan.length) + (i == 0 ? pozo % gan.length : 0));
-    txt.push(`${gan.map(j => j.nombre).join(' y ')} gana${gan.length > 1 ? 'n' : ''} ${pozo}` + (top ? ` con ${NOMBRES[top[0]]}` : ''));
+    txt.push(elegibles.length == 1 && vivos.length > 1 // fichas que nadie pudo igualar: se devuelven, no se "ganan"
+      ? `${gan[0].nombre} recupera ${pozo} (apuesta no igualada)`
+      : `${gan.map(j => j.nombre).join(' y ')} ${gan.length > 1 ? 'empatan y se reparten' : 'gana'} ${pozo}` + (top ? ` con ${NOMBRES[top[0]]}` : ''));
     if (vivos.length == 1 || m.jugadores.filter(j => j.total > previo).length > 1) // no contar devoluciones
       gan.forEach((j, i) => {
         const g = premios[j.uid] ||= { uid: j.uid, nombre: j.nombre, monto: 0, mano: top ? 'con ' + NOMBRES[top[0]] : '(los demás se retiraron)' };
