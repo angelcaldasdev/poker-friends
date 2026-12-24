@@ -5,7 +5,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { celebrar, limpiarVictoria } from "./efectos.js"; // sonidos y celebración (archivo aparte)
-import { abrirChat } from "./chat.js";
+import { abrirChat } from "./chat.js"; // chat de texto y notas de voz
+import { abrirVoz } from "./voz.js"; // voz en vivo (WebRTC)
 
 const app = initializeApp({
   apiKey: "AIzaSyBkGo9d_9tb_1psGy6C-2EXJ0OZh1Tmx64",
@@ -86,6 +87,7 @@ $('btnUnirse').onclick = async () => {
 function entrar() {
   mostrar('mesa');
   abrirChat(db, codigo, usuario, nombreDe(usuario));
+  abrirVoz(db, codigo, usuario, nombreDe(usuario));
   onSnapshot(refMesa(), s => { m = s.data(); render(); });
   onSnapshot(doc(refMesa(), 'manos', usuario.uid), s => { misCartas = s.exists() ? s.data().cartas : []; render(); });
   if (esHost) // solo el anfitrión procesa las acciones, una por una y en orden
