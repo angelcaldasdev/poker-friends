@@ -1,0 +1,29 @@
+/* ===== Lobby ancho (PC) y completo en celular ===== */
+.mesasRapidas{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+.mesasRapidas button{background:linear-gradient(#a3262f,#6d141c);color:#ffe9a8;padding:.6rem 0}
+#tienda{background:linear-gradient(160deg,#241216,#10141a)!important;border-color:#6d141c!important}
+.mishaCard{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;justify-content:center;border:2px solid var(--oro);border-radius:14px;padding:.8rem;background:radial-gradient(circle,#4a3508,#161b24);margin-bottom:.6rem}
+.mishaCard img{width:110px}
+@media(min-width:900px){
+  #lobby.pantalla{max-width:1180px;display:grid;grid-template-columns:340px 1fr;grid-template-rows:repeat(9,auto) 1fr;column-gap:1.5rem;align-items:start;align-content:start}
+  #lobby>*{grid-column:1;min-width:0}
+  #lobby>#tienda{grid-column:2;grid-row:1/-1}
+  #tienda .rejilla{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+}
+/* ===== Mesa ===== */
+.pantalla.ancha{max-width:1180px}
+.mesaWrap .fieltro{background:radial-gradient(ellipse at center,#1f6b45,#0a2e1f);border:18px solid #15171b;box-shadow:0 0 0 3px #c99a35,inset 0 0 0 5px #7a1d26,inset 0 0 70px #000a,0 25px 50px #000a}
+.mesaWrap .fieltro::after{content:"♠ POKER FRIENDS ♠";position:absolute;left:0;right:0;bottom:16%;text-align:center;font:800 clamp(.8rem,2.4vw,1.8rem) Fraunces,serif;letter-spacing:.2em;color:#ffffff14}
+.mesaWrap .avatar{border-radius:14px;width:62px;height:62px}
+.mesaWrap .avatar img{border-radius:11px}
+.mesaWrap .placa{background:linear-gradient(#23262d,#0b0d11);border-color:#c99a35;min-width:96px}
+.mesaWrap .cartasAsiento .carta:not(.dorso){width:46px;height:64px;font-size:1.15rem}
+.asiento.ganador .avatar::after{content:"WIN";position:absolute;inset:auto -14px 8px;background:linear-gradient(90deg,#b8801f,#ffe28a,#b8801f);color:#3a1500;font:800 1.2rem Fraunces,serif;border-radius:6px}
+.asiento.ganador .placa{box-shadow:0 0 18px #ffd86b}
+.mascota{position:absolute;left:78%;top:50px;width:42px;pointer-events:none}
+@media(max-width:640px){
+  .mesaWrap .avatar{width:44px;height:44px}
+  .mesaWrap .placa{min-width:70px}
+  .mesaWrap .cartasAsiento .carta:not(.dorso){width:30px;height:44px;font-size:.8rem}
+  .mascota{width:30px;top:38px}
+}
