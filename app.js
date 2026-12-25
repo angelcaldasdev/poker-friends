@@ -4,11 +4,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-
-import { celebrar, limpiarVictoria } from "./efectos.js"; // sonidos y celebración
+import { celebrar, limpiarVictoria } from "./efectos.js"; // sonidos y celebración (archivo aparte)
 import { abrirChat } from "./chat.js"; // chat de texto y notas de voz
 import { abrirVoz } from "./voz.js"; // voz en vivo (WebRTC)
 import { iniciarCuenta, reservarNombre } from "./cuenta.js"; // nombre único, historial y mesa activa
+import { montarAcceso, esperarRegistro } from "./sesion.js"; // acceso: crear cuenta, recordarme, recuperar contraseña
 
 const app = initializeApp({
   apiKey: "AIzaSyBkGo9d_9tb_1psGy6C-2EXJ0OZh1Tmx64",
@@ -34,39 +34,16 @@ let armado, reloj, visto, inicio = 0, enviado, previa = '', tope = 0, manoPrevia
 const refMesa = () => doc(db, 'mesas', codigo);
 
 // ---------- Inicio de sesión ----------
-$('btnGoogle').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(avisar);
-$('btnEntrar').onclick = () => signInWithEmailAndPassword(auth, $('correo').value, $('clave').value).catch(avisar);
-$('btnRegistrar').onclick = async () => {
-  try {
-    const c = await createUserWithEmailAndPassword(auth, $('correo').value, $('clave').value);
-    await updateProfile(c.user, { displayName: $('nombre').value.trim() || $('correo').value.split('@')[0] });
-    $('saludo').textContent = 'Hola, ' + nombreDe(c.user);
-  } catch (e) { avisar(e); }
-};
+montarAcceso(auth); // botones de Google, entrar y crear cuenta (sesion.js)
 $('btnSalirCuenta').onclick = () => signOut(auth);
-let saliendo = false;
 $('btnSalir').onclick = async () => { // al salir, tus fichas vuelven a tu bolsa
-  if (saliendo) return;
   const yo = m && m.jugadores.find(j => j.uid == usuario.uid);
-  if (!yo) return location.reload();
-  const fichas = Math.max(0, yo.fichas), mano = m.mano; // se guardan ANTES de salir
-  const enJuego = m.estado == 'mano' && yo.total > 0, neto = fichas - (yo.inicio ?? fichas);
-  const aviso = esHost && m.estado == 'mano' ? '\nOjo: eres el crupier y la mano quedará detenida.' : '';
-  if (!confirm(`Al salir recuperas ${fichas} monedas. ¿Salir de la mesa?${aviso}`)) return;
-  saliendo = true;
-  try {
-    if (esHost) {
-      const tarea = cola.then(() => procesar({ data: () => ({ tipo: 'salir', uid: usuario.uid }) }));
-      cola = tarea.catch(console.error);
-      await tarea;
-    } else await enviar('salir');
-    perfil.monedas += fichas; perfil.enMesa = null;
-    if (enJuego) { perfil.ultimaMano = codigo + ':' + mano; perfil.neto = (perfil.neto || 0) + neto; }
-    await guardarPerfil();
-    if (enJuego) await anotar('mano', neto, { mano, saldo: fichas });
-    if (fichas > 0) await anotar('salida', fichas);
-    location.reload();
-  } catch (e) { saliendo = false; avisar(e); }
+  if (yo && !confirm(`Al salir recuperas ${yo.fichas} monedas. ¿Salir de la mesa?`)) return;
+  if (yo) {
+    if (esHost) await procesar({ data: () => ({ tipo: 'salir', uid: usuario.uid }) }); else await enviar('salir');
+    perfil.monedas += yo.fichas; perfil.enMesa = null; await guardarPerfil(); if (yo.fichas > 0) await anotar('salida', yo.fichas);
+  }
+  location.reload();
 };
 onAuthStateChanged(auth, u => {
   usuario = u;
@@ -74,20 +51,15 @@ onAuthStateChanged(auth, u => {
 });
 
 // ---------- Lobby ----------
-const MINIMO = 50; // entrada estándar y mínima
-const entradaDe = t => t?.entrada || 2000; // las mesas antiguas eran de 2000
-const ciegaGrande = t => 2 * Math.max(1, Math.floor(entradaDe(t) / 200));
-const nuevoJugador = (u, avatar = '', fichas = MINIMO) => ({ uid: u.uid, nombre: nombreDe(u), avatar, foto: u.photoURL || '', fichas, ronda: 0, total: 0, doblado: true, allin: false, actuo: false });
+const nuevoJugador = (u, avatar = '') => ({ uid: u.uid, nombre: nombreDe(u), avatar, foto: u.photoURL || '', fichas: ENTRADA, ronda: 0, total: 0, doblado: true, allin: false, actuo: false });
 
 $('btnCrear').onclick = async () => {
   try {
-    const monto = Math.floor(+($('montoMesa')?.value ?? MINIMO));
-    if (!(monto >= MINIMO && monto <= perfil.monedas)) return alert(`La entrada debe ser de al menos ${MINIMO} y no mayor que tu saldo (${perfil.monedas}).`);
     codigo = Math.random().toString(36).slice(2, 7).toUpperCase();
     esHost = true;
-    if (!await pagarEntrada(monto)) return;
-    await setDoc(refMesa(), { anfitrion: usuario.uid, entrada: monto, estado: 'espera', fase: '', jugadores: [nuevoJugador(usuario, perfil.avatar, monto)],
-      comunitarias: [], reveladas: {}, bote: 0, apuesta: 0, turno: -1, boton: -1, mensaje: `Mesa de ${monto} fichas. Comparte el código con tus amigos.` });
+    if (!await pagarEntrada()) return;
+    await setDoc(refMesa(), { anfitrion: usuario.uid, estado: 'espera', fase: '', jugadores: [nuevoJugador(usuario, perfil.avatar)],
+      comunitarias: [], reveladas: {}, bote: 0, apuesta: 0, turno: -1, boton: -1, mensaje: 'Comparte el código con tus amigos y reparte cuando estén listos.' });
     entrar();
   } catch (e) { avisar(e); }
 };
@@ -98,10 +70,10 @@ $('btnUnirse').onclick = async () => {
     const s = await getDoc(refMesa());
     if (!s.exists()) return alert('Esa mesa no existe. Revisa el código.');
     esHost = s.data().anfitrion == usuario.uid; // si el anfitrión recarga, vuelve a ser crupier
+    // si ya estás sentado con fichas no pagas; si no tienes fichas, vuelves a pagar la entrada
     // solo no pagas si tu bolsa dice que sigues sentado en esta mesa y aún tienes fichas
     const sentado = perfil.enMesa == codigo && s.data().jugadores.some(j => j.uid == usuario.uid && j.fichas > 0);
-    const costo = entradaDe(s.data());
-    if (!sentado && !(confirm(`La entrada es de ${costo} fichas. ¿Sentarte?`) && await pagarEntrada(costo))) return;
+    if (!sentado && !await pagarEntrada()) return;
     // se envía siempre, para actualizar la foto si ya estabas en la mesa
     await addDoc(collection(refMesa(), 'acciones'), { tipo: 'unirse', uid: usuario.uid, nombre: nombreDe(usuario), avatar: perfil.avatar, foto: usuario.photoURL || '', entrada: !sentado, ts: serverTimestamp() });
     entrar();
@@ -128,7 +100,7 @@ function enviar(tipo, monto = 0) {
 // El monto de la barra son las fichas que vas a poner en esta jugada
 let preparada, previos = {}, manoFichas, celebrado;
 const yoMismo = () => m.jugadores.find(x => x.uid == usuario.uid);
-const limites = j => ({ min: Math.min(m.apuesta - j.ronda + ciegaGrande(m), j.fichas), max: j.fichas });
+const limites = j => ({ min: Math.min(m.apuesta - j.ronda + 20, j.fichas), max: j.fichas });
 function revisar() {
   const { min, max } = limites(yoMismo()), v = Math.floor(+$('montoSubir').value), ok = v >= min && v <= max;
   $('barra').value = v;
@@ -160,8 +132,8 @@ $('btnIgualar').onclick = () => enviar('igualar');
 $('btnSubir').onclick = subir;
 $('montoSubir').oninput = revisar;
 $('barra').oninput = e => poner(+e.target.value);
-$('btnMenos').onclick = () => poner(+$('montoSubir').value - ciegaGrande(m));
-$('btnMas').onclick = () => poner(+$('montoSubir').value + ciegaGrande(m));
+$('btnMenos').onclick = () => poner(+$('montoSubir').value - 10);
+$('btnMas').onclick = () => poner(+$('montoSubir').value + 10);
 $('montoSubir').onkeydown = e => { if (e.key == 'Enter') subir(); };
 $('previas').onclick = e => { // jugada marcada antes de tu turno
   const b = e.target.closest('button'); if (!b) return;
@@ -187,7 +159,7 @@ function barajar() {
   return b;
 }
 
-// ---------- Evaluador de manos (mejor combinación de 5 entre 7 cartas) ----------
+// ---------- Evaluador de manos (mejor combinación de 5 entre 5, 6 o 7 cartas) ----------
 const NOMBRES = ['carta alta', 'pareja', 'doble pareja', 'trío', 'escalera', 'color', 'full house', 'póker', 'escalera de color'];
 function evaluar5(c) {
   const v = c.map(x => x % 13 + 2).sort((a, b) => b - a);
@@ -241,10 +213,10 @@ async function procesar(d) {
   try {
     if (a.tipo == 'unirse') {
       const ya = m.jugadores.find(j => j.uid == a.uid);
-      if (ya) { // ya estaba sentado: se actualiza y, si pagó de nuevo, recibe sus fichas
+      if (ya) { // ya estaba sentado: se actualiza la foto y, si estaba sin fichas, recibe su nueva entrada
         Object.assign(ya, { nombre: a.nombre || ya.nombre, avatar: a.avatar || '', foto: a.foto || '' });
-        if (a.entrada) ya.fichas = entradaDe(m);
-      } else m.jugadores.push(nuevoJugador({ uid: a.uid, displayName: a.nombre, photoURL: a.foto }, a.avatar, entradaDe(m)));
+        if (a.entrada) ya.fichas = ENTRADA; // pagó su entrada o su recarga
+      } else m.jugadores.push(nuevoJugador({ uid: a.uid, displayName: a.nombre, photoURL: a.foto }, a.avatar));
       await publicar();
     } else if (a.tipo == 'salir') { // el jugador se va: se retira y queda en 0
       const j = m.jugadores.find(x => x.uid == a.uid);
@@ -252,7 +224,7 @@ async function procesar(d) {
       if (j) { j.doblado = true; j.fichas = 0; }
       if (m.estado == 'mano' && m.jugadores.filter(x => !x.doblado).length == 1) showdown();
       await publicar();
-    } else if (a.tipo == 'prorroga') { // está escribiendo en el chat: se reinicia su reloj (una vez por turno)
+    } else if (a.tipo == 'prorroga') { // el jugador con turno está escribiendo en el chat: se reinicia su reloj (una vez por turno)
       const claveTurno = `${m.mano}-${m.fase}-${m.turno}`;
       if (m.estado == 'mano' && m.jugadores[m.turno]?.uid == a.uid && m.prorroga !== claveTurno) { m.prorroga = claveTurno; m.jugada = (m.jugada || 0) + 1; await publicar(); }
     } else if (m.estado == 'mano') await jugar(a);
@@ -266,14 +238,13 @@ async function iniciarMano() {
   m.mano = (m.mano || 0) + 1; m.jugada = (m.jugada || 0) + 1;
   m.boton = siguiente(m.boton);
   const sb = siguiente(m.boton), bb = siguiente(sb);
-  const grande = ciegaGrande(m);
-  apostar(sb, grande / 2); apostar(bb, grande); m.apuesta = grande;
+  apostar(sb, 10); apostar(bb, 20); m.apuesta = 20; // ciegas 10 / 20
   for (const j of m.jugadores.filter(j => !j.doblado)) { // 2 cartas en un documento privado
     manosMem[j.uid] = mazo.splice(0, 2);
     await setDoc(doc(refMesa(), 'manos', j.uid), { cartas: manosMem[j.uid] });
   }
   m.turno = siguiente(bb);
-  m.mensaje = `Nueva mano. Ciegas ${grande / 2} / ${grande}.`;
+  m.mensaje = 'Nueva mano. Ciegas 10 / 20.';
   m.ganadores = [];
   if (m.turno < 0) return avanzar();
   await publicar();
@@ -285,7 +256,7 @@ async function jugar(a) {
   if (a.tipo == 'retirarse') j.doblado = true;
   else if (a.tipo == 'igualar') apostar(i, m.apuesta - j.ronda);
   else if (a.tipo == 'subir') {
-    const hasta = Math.min(Math.max(+a.monto || 0, m.apuesta + ciegaGrande(m)), j.ronda + j.fichas); // mínimo: una ciega grande
+    const hasta = Math.min(Math.max(+a.monto || 0, m.apuesta + 20), j.ronda + j.fichas); // mínimo: subir 20
     apostar(i, hasta - j.ronda);
     if (j.ronda > m.apuesta) { m.apuesta = j.ronda; m.jugadores.forEach(o => o.actuo = false); }
   }
@@ -325,7 +296,7 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
     const top = vivos.length > 1 ? elegibles.map(j => pts[j.uid]).reduce((a, b) => comparar(a, b) >= 0 ? a : b) : null;
     const gan = top ? elegibles.filter(j => comparar(pts[j.uid], top) == 0) : elegibles;
     gan.forEach((j, i) => j.fichas += Math.floor(pozo / gan.length) + (i == 0 ? pozo % gan.length : 0));
-    txt.push(elegibles.length == 1 && vivos.length > 1 // fichas que nadie pudo igualar: se devuelven
+    txt.push(elegibles.length == 1 && vivos.length > 1 // fichas que nadie pudo igualar: se devuelven, no se "ganan"
       ? `${gan[0].nombre} recupera ${pozo} (apuesta no igualada)`
       : `${gan.map(j => j.nombre).join(' y ')} ${gan.length > 1 ? 'empatan y se reparten' : 'gana'} ${pozo}` + (top ? ` con ${NOMBRES[top[0]]}` : ''));
     if (vivos.length == 1 || m.jugadores.filter(j => j.total > previo).length > 1) // no contar devoluciones
@@ -409,10 +380,9 @@ function render() {
     $('barra').min = min; $('barra').max = max;
     if (preparada !== m.jugada) { preparada = m.jugada; poner(min); } else revisar();
   }
-  // Recarga en la misma mesa y registro de cada mano en tu historial
+  // Recarga en la misma mesa y registro del resultado de cada mano en tu historial
   $('btnRecomprar').hidden = !(yoJ && yoJ.fichas <= 0 && m.estado != 'mano');
-  $('btnRecomprar').textContent = `Recargar ${entradaDe(m)} fichas`;
-  if (!saliendo && m.estado == 'fin' && yoJ && yoJ.total > 0 && perfil && perfil.ultimaMano !== codigo + ':' + m.mano) {
+  if (m.estado == 'fin' && yoJ && yoJ.total > 0 && perfil && perfil.ultimaMano !== codigo + ':' + m.mano) {
     const neto = yoJ.fichas - (yoJ.inicio ?? yoJ.fichas);
     perfil.ultimaMano = codigo + ':' + m.mano; perfil.neto = (perfil.neto || 0) + neto;
     guardarPerfil(); anotar('mano', neto, { mano: m.mano, saldo: yoJ.fichas });
@@ -431,12 +401,12 @@ const mesaEnlace = new URLSearchParams(location.search).get('mesa');
 if (mesaEnlace) $('codigo').value = mesaEnlace.toUpperCase();
 
 // ---------- Perfil y monedas (Firestore: usuarios/{uid}) ----------
-const TOPE = 5000, RECARGA = 500, CADA_MS = 2 * 3600 * 1000; // cada 2 h: +500, hasta 5000
+const ENTRADA = 2000, TOPE = 5000, RECARGA = 500, CADA_MS = 2 * 3600 * 1000; // cada 2 h: +500, hasta 5000
 const AVATARES = ['😎', '🤠', '🦊', '🐼', '🦁', '🐯', '🐸', '👑', '🦄', '🐙', '🤖', '👽'];
 let perfil = null;
 const refPerfil = () => doc(db, 'usuarios', usuario.uid);
 const guardarPerfil = () => setDoc(refPerfil(), perfil);
-// Historial: cada movimiento queda guardado
+// Historial: cada movimiento queda guardado y no se puede editar ni borrar (lo garantizan las reglas)
 const anotar = (tipo, monto, extra = {}) => addDoc(collection(db, 'usuarios', usuario.uid, 'movimientos'),
   { tipo, monto, saldo: perfil.monedas, mesa: codigo || '', ts: serverTimestamp(), ...extra }).catch(console.error);
 const avatarHtml = (a, foto, nombre) => a == 'foto' && foto || (!a && foto)
@@ -444,6 +414,7 @@ const avatarHtml = (a, foto, nombre) => a == 'foto' && foto || (!a && foto)
   : (a && a != 'foto' ? esc(a) : esc((nombre || '?')[0].toUpperCase()));
 
 async function cargarPerfil() {
+  await esperarRegistro(); // si acabas de crear la cuenta, espera a que se guarde tu nombre
   const s = await getDoc(refPerfil()), ahora = Date.now();
   perfil = s.exists() ? s.data() : { monedas: TOPE, ultimaRecarga: ahora, avatar: usuario.photoURL ? 'foto' : '😎' };
   const periodos = Math.floor((ahora - perfil.ultimaRecarga) / CADA_MS);
@@ -456,8 +427,6 @@ async function cargarPerfil() {
   if (!s.exists()) anotar('inicio', perfil.monedas);
   else if (perfil.monedas > s.data().monedas) anotar('recarga', perfil.monedas - s.data().monedas);
   iniciarCuenta(contextoCuenta);
-  if (!$('montoMesa')) $('btnCrear').insertAdjacentHTML('beforebegin',
-    `<label class="fila">Fichas de entrada <input id="montoMesa" type="number" min="${MINIMO}" value="${MINIMO}"></label>`);
   $('selectorAvatar').innerHTML = (usuario.photoURL ? ['foto'] : []).concat(AVATARES)
     .map(a => `<button class="op" data-a="${a}" title="Elegir avatar">${avatarHtml(a, usuario.photoURL, nombreDe(usuario))}</button>`).join('');
   pintarPerfil();
@@ -472,9 +441,9 @@ function pintarPerfil() {
 }
 setInterval(() => perfil && usuario && pintarPerfil(), 60000);
 
-async function pagarEntrada(monto, tipo = 'entrada') {
-  if (perfil.monedas < monto) { alert(`Necesitas ${monto} monedas. Tienes ${perfil.monedas}. Espera la próxima recarga.`); return false; }
-  perfil.monedas -= monto; perfil.enMesa = codigo; await guardarPerfil(); pintarPerfil(); anotar(tipo, -monto); return true;
+async function pagarEntrada(tipo = 'entrada') {
+  if (perfil.monedas < ENTRADA) { alert(`Necesitas ${ENTRADA} monedas para sentarte. Tienes ${perfil.monedas}. Espera la próxima recarga.`); return false; }
+  perfil.monedas -= ENTRADA; perfil.enMesa = codigo; await guardarPerfil(); pintarPerfil(); anotar(tipo, -ENTRADA); return true;
 }
 
 $('btnAvatar').onclick = () => { $('selectorAvatar').hidden = !$('selectorAvatar').hidden; };
@@ -482,7 +451,7 @@ $('selectorAvatar').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   perfil.avatar = b.dataset.a; await guardarPerfil(); pintarPerfil(); $('selectorAvatar').hidden = true;
 };
-$('anio').textContent = new Date().getFullYear();
+$('anio').textContent = new Date().getFullYear(); // año del pie de página
 
 // ---------- Cobrar una mesa, recargar en la mesa y pedir más tiempo ----------
 async function cobrarMesa(c) { // guarda en tu bolsa las fichas que dejaste en una mesa
@@ -495,16 +464,16 @@ async function cobrarMesa(c) { // guarda en tu bolsa las fichas que dejaste en u
 const contextoCuenta = { db, obtenerUsuario: () => usuario, obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil,
   cobrar: cobrarMesa, volver: c => { $('codigo').value = c; $('btnUnirse').click(); } };
 
-const botonRecompra = document.createElement('button'); // aparece cuando te quedas sin fichas
-botonRecompra.id = 'btnRecomprar'; botonRecompra.hidden = true;
+const botonRecompra = document.createElement('button'); // aparece en la mesa cuando te quedas sin fichas
+botonRecompra.id = 'btnRecomprar'; botonRecompra.hidden = true; botonRecompra.textContent = `Recargar ${ENTRADA} fichas`;
 document.querySelector('.panel').append(botonRecompra);
 botonRecompra.onclick = async () => {
-  if (!await pagarEntrada(entradaDe(m), 'recompra')) return;
+  if (!await pagarEntrada('recompra')) return; // descuenta de tu bolsa (si tienes fondos)
   await addDoc(collection(refMesa(), 'acciones'), { tipo: 'unirse', uid: usuario.uid, nombre: nombreDe(usuario), avatar: perfil.avatar, foto: usuario.photoURL || '', entrada: true, ts: serverTimestamp() });
 };
 
 let prorrogaPedida = '';
-function alEscribir() { // si te toca y escribes o grabas en el chat, se reinicia tu reloj (una vez por turno)
+function alEscribir() { // si te toca jugar y escribes o grabas en el chat, se reinicia tu reloj (una vez por turno)
   if (!m || m.estado != 'mano' || m.jugadores[m.turno]?.uid != usuario.uid) return;
   const claveTurno = `${m.mano}-${m.fase}-${m.turno}`;
   if (prorrogaPedida == claveTurno) return;
