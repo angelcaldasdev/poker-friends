@@ -12,6 +12,7 @@ import { iniciarCuenta, reservarNombre } from "./cuenta.js"; // nombre único, h
 import { montarAcceso, esperarRegistro } from "./sesion.js"; // acceso a la cuenta
 import "./mejoras.js"; // suspenso, reparto automático y victoria
 import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebidas
+import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
 
 const app = initializeApp({
   apiKey: "AIzaSyBkGo9d_9tb_1psGy6C-2EXJ0OZh1Tmx64",
@@ -38,6 +39,7 @@ const refMesa = () => doc(db, 'mesas', codigo);
 
 // ---------- Inicio de sesión ----------
 montarAcceso(auth); // botones de Google, entrar y crear cuenta (sesion.js)
+montarInvitado(auth);
 $('btnSalirCuenta').onclick = () => signOut(auth);
 let saliendo = false;
 $('btnSalir').onclick = async () => { // al salir, tus fichas vuelven a tu bolsa
@@ -69,7 +71,7 @@ onAuthStateChanged(auth, u => {
 });
 
 // ---------- Lobby ----------
-const estilo = () => ({ marco: perfil.marco || '', dorso: perfil.dorso || '' });
+const estilo = () => ({ marco: perfil.marco || '', dorso: perfil.dorso || '', mascota: perfil.mascota || '' });
 const MINIMO = 50; // entrada estándar y mínima
 const entradaDe = t => t?.entrada || 2000; // las mesas antiguas eran de 2000
 const ciegaGrande = t => 2 * Math.max(1, Math.floor(entradaDe(t) / 200));
@@ -241,7 +243,7 @@ async function procesar(d) {
         Object.assign(ya, { nombre: a.nombre || ya.nombre, avatar: a.avatar || '', foto: a.foto || '' });
         if (a.entrada) ya.fichas = entradaDe(m);
       } else m.jugadores.push(nuevoJugador({ uid: a.uid, displayName: a.nombre, photoURL: a.foto }, a.avatar, entradaDe(m)));
-      Object.assign(m.jugadores.find(j => j.uid == a.uid), { marco: a.marco || '', dorso: a.dorso || '' });
+      Object.assign(m.jugadores.find(j => j.uid == a.uid), { marco: a.marco || '', dorso: a.dorso || '', mascota: a.mascota || '' });
       await publicar();
     } else if (a.tipo == 'regalo') { // bebida enviada a otro jugador
       m.regalo = { n: Date.now(), de: a.uid, para: a.para, emoji: a.emoji, nombre: a.nombre };
@@ -386,10 +388,11 @@ function render() {
     const cartasAsiento = rev ? rev.map(c => carta(c, true)).join('') : (enMano && j.uid != usuario.uid ? dorso(j).repeat(2) : '');
     const etiqueta = j.allin ? '<em class="etiqueta">ALL-IN</em>' : (j.doblado && m.estado == 'mano' ? '<em class="etiqueta gris">Fuera</em>' : '');
     const barra = i == m.turno ? `<i class="reloj" style="animation-delay:-${Date.now() - inicio}ms"></i>` : '';
-    asientos += `<div class="asiento ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
+    const gano = m.estado == 'fin' && m.ganadores?.some(g => g.uid == j.uid);
+    asientos += `<div class="asiento ${gano ? 'ganador' : ''} ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
       <div class="cartasAsiento">${cartasAsiento}</div>
       <div class="avatar ${j.marco ? 'marco-' + esc(j.marco) : ''}" style="background:${colorDe(j.nombre)}">${avatarHtml(j.avatar, j.foto, j.nombre)}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
-      <div class="placa"><span>${esc(j.nombre)}</span><strong>${j.fichas}</strong></div>${barra}${etiqueta}</div>`;
+      <div class="placa"><span>${esc(j.nombre)}</span><strong>${j.fichas}</strong></div>${barra}${etiqueta}${j.mascota ? '<img class="mascota" src="misha.svg" alt="Misha">' : ''}</div>`;
     if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
   });
   $('jugadores').innerHTML = asientos + apuestas;
@@ -459,13 +462,14 @@ const avatarHtml = (a, foto, nombre) => a == 'foto' && foto || (!a && foto)
 async function cargarPerfil() {
   await esperarRegistro(); // si acabas de crear la cuenta, espera tu nombre
   const s = await getDoc(refPerfil()), ahora = Date.now();
-  perfil = s.exists() ? s.data() : { monedas: TOPE, ultimaRecarga: ahora, avatar: usuario.photoURL ? 'foto' : '😎' };
-  const periodos = Math.floor((ahora - perfil.ultimaRecarga) / CADA_MS);
+  perfil = s.exists() ? s.data() : { monedas: usuario.isAnonymous ? 500 : TOPE, ...(usuario.isAnonymous && { expira: ahora + 4 * 3600000 }), ultimaRecarga: ahora, avatar: usuario.photoURL ? 'foto' : '😎' };
+  if (perfil.expira && ahora > perfil.expira) { alert('Tu sesión de invitado terminó.'); return signOut(auth); }
+  const periodos = usuario.isAnonymous ? 0 : Math.floor((ahora - perfil.ultimaRecarga) / CADA_MS); // invitados sin recarga
   if (periodos > 0) {
     perfil.monedas = Math.max(perfil.monedas, Math.min(perfil.monedas + periodos * RECARGA, TOPE));
     perfil.ultimaRecarga += periodos * CADA_MS;
   }
-  if (!perfil.nombre) perfil.nombre = await reservarNombre(db, usuario.uid, nombreDe(usuario)); // nombre único
+  if (!perfil.nombre) perfil.nombre = await reservarNombre(db, usuario.uid, (usuario.isAnonymous && sessionStorage.getItem('pf-apodo')) || nombreDe(usuario)); // nombre único
   await guardarPerfil();
   if (!s.exists()) anotar('inicio', perfil.monedas);
   else if (perfil.monedas > s.data().monedas) anotar('recarga', perfil.monedas - s.data().monedas);
@@ -474,6 +478,8 @@ async function cargarPerfil() {
     anotar: (tipo, monto, detalle) => anotar('Compra en tienda', monto, { detalle }) });
   if (!$('montoMesa')) $('btnCrear').insertAdjacentHTML('beforebegin',
     `<label class="fila">Fichas de entrada <input id="montoMesa" type="number" min="${MINIMO}" value="${MINIMO}"></label>`);
+  iniciarExtras({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil,
+    anotar: monto => anotar('Compra en tienda', monto) });
   $('selectorAvatar').innerHTML = (usuario.photoURL ? ['foto'] : []).concat(AVATARES)
     .map(a => `<button class="op" data-a="${a}" title="Elegir avatar">${avatarHtml(a, usuario.photoURL, nombreDe(usuario))}</button>`).join('');
   pintarPerfil();
@@ -485,6 +491,7 @@ function pintarPerfil() {
   $('btnAvatar').innerHTML = avatarHtml(perfil.avatar, usuario.photoURL, nombreDe(usuario));
   const falta = Math.max(0, perfil.ultimaRecarga + CADA_MS - Date.now());
   $('recarga').textContent = `Próxima recarga: +${RECARGA} en ${Math.floor(falta / 3600000)} h ${Math.floor(falta % 3600000 / 60000)} min (la recarga gratis llega hasta ${TOPE}; lo que ganes no tiene límite)`;
+  if (usuario.isAnonymous) $('recarga').textContent = 'Invitado · sesión temporal de hasta 4 horas';
 }
 setInterval(() => perfil && usuario && pintarPerfil(), 60000);
 
