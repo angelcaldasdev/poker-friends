@@ -12,8 +12,8 @@ import { iniciarCuenta, reservarNombre } from "./cuenta.js"; // nombre único, h
 import { montarAcceso, esperarRegistro } from "./sesion.js"; // acceso a la cuenta
 import "./mejoras.js"; // suspenso, reparto automático y victoria
 import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebidas
+import "./temas.js"; // colecciones de héroes y piratas
 import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
-import "./temas.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBkGo9d_9tb_1psGy6C-2EXJ0OZh1Tmx64",
