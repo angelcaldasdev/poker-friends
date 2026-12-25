@@ -1,6 +1,7 @@
 // ===== Tienda de Poker Friends: marcos de avatar, dorsos de cartas y bebidas para enviar =====
 // Se paga con las monedas de tu bolsa. Lo comprado se guarda en tu perfil (perfil.inventario).
 
+
 export const MARCOS = [
   { id: 'oro', nombre: 'Marco dorado', precio: 800 },
   { id: 'hielo', nombre: 'Marco hielo', precio: 1200 },
