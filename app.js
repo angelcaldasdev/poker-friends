@@ -9,6 +9,8 @@ import { abrirChat } from "./chat.js"; // chat de texto y notas de voz
 import { abrirVoz } from "./voz.js"; // voz en vivo (WebRTC)
 import { iniciarCuenta, reservarNombre } from "./cuenta.js"; // nombre único, historial y mesa activa
 import { montarAcceso, esperarRegistro } from "./sesion.js"; // acceso: crear cuenta, recordarme, recuperar contraseña
+import "./mejoras.js";
+import { iniciarTienda } from "./tienda.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBkGo9d_9tb_1psGy6C-2EXJ0OZh1Tmx64",
@@ -427,6 +429,13 @@ async function cargarPerfil() {
   if (!s.exists()) anotar('inicio', perfil.monedas);
   else if (perfil.monedas > s.data().monedas) anotar('recarga', perfil.monedas - s.data().monedas);
   iniciarCuenta(contextoCuenta);
+    iniciarTienda({
+    obtenerPerfil: () => perfil,
+    guardar: guardarPerfil,
+    pintar: pintarPerfil,
+    anotar: (tipo, monto, detalle) => anotar(tipo, monto, { detalle }),
+    alEquipar: () => {}
+  });
   $('selectorAvatar').innerHTML = (usuario.photoURL ? ['foto'] : []).concat(AVATARES)
     .map(a => `<button class="op" data-a="${a}" title="Elegir avatar">${avatarHtml(a, usuario.photoURL, nombreDe(usuario))}</button>`).join('');
   pintarPerfil();
