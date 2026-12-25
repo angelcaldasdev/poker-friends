@@ -24,7 +24,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @media(max-width:640px){#chat .msgs{max-height:160px}}
 </style>`);
 
-export function abrirChat(db, codigo, usuario, nombre) {
+export function abrirChat(db, codigo, usuario, nombre, alEscribir = () => {}) {
   if (document.getElementById('chat')) return; // ya está abierto
 
   // ---------- Estructura (se inserta dentro de la mesa) ----------
@@ -47,6 +47,7 @@ export function abrirChat(db, codigo, usuario, nombre) {
   const botonEnviar = caja.querySelector('.mandar'), estado = caja.querySelector('.estado'), contador = caja.querySelector('.nuevos');
   const coleccion = collection(db, 'mesas', codigo, 'chat');
   let sinLeer = 0, primeraCarga = true, ultimoEnvio = 0;
+  ['focus', 'input'].forEach(ev => texto.addEventListener(ev, () => alEscribir())); // si te toca jugar, se reinicia tu reloj
 
   // ---------- Enviar ----------
   async function mandar(datos) {
@@ -105,6 +106,7 @@ export function abrirChat(db, codigo, usuario, nombre) {
     if (!navigator.mediaDevices || !window.MediaRecorder) return alert('Tu navegador no permite grabar notas de voz.');
     try { flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch { return alert('Necesito permiso para usar el micrófono. Actívalo en el candado de la barra de direcciones.'); }
+    alEscribir(); // grabar también cuenta como "estoy ocupado"
     const formato = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(f => MediaRecorder.isTypeSupported(f));
     grabador = new MediaRecorder(flujo, formato ? { mimeType: formato, audioBitsPerSecond: 16000 } : { audioBitsPerSecond: 16000 });
     trozos = []; descartar = false; inicio = Date.now();
