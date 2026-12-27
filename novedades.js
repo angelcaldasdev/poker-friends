@@ -42,8 +42,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>${css}
 const boton = document.createElement('button'), panel = document.createElement('div');
 boton.id = 'btnSpotify'; boton.title = 'Spotify'; boton.textContent = '♫';
 panel.id = 'spotify'; panel.hidden = true;
-panel.innerHTML = '<input placeholder="Pega un enlace de Spotify"><button>Cargar</button><div></div><small>¿Suena solo una muestra? En PC, <a href="https://accounts.spotify.com/login" target="_blank" rel="noopener" style="color:#1db954">inicia sesión en Spotify</a> con este navegador y vuelve a cargar.</small><button class="sec">Quitar y volver al jazz</button>';
-const campo = panel.querySelector('input'), [cargar, quitar] = panel.querySelectorAll('button'), visor = panel.querySelector('div');
+panel.innerHTML = '<input placeholder="Pega un enlace de Spotify"><button>Cargar</button><div></div><button class="compartir">📢 Compartir con la mesa</button><small class="deQuien"></small><small>¿Suena solo una muestra? En PC, <a href="https://accounts.spotify.com/login" target="_blank" rel="noopener" style="color:#1db954">inicia sesión en Spotify</a> con este navegador y vuelve a cargar.</small><button class="sec">Quitar y volver al jazz</button>';
+const campo = panel.querySelector('input'), cargar = panel.querySelector('button'), quitar = panel.querySelector('button.sec'), visor = panel.querySelector('div');
 const musicaPropia = activa => dispatchEvent(new CustomEvent('musica-propia', { detail: activa }));
 function poner(enlace) {
   const r = enlace.match(/open\.spotify\.com\/(?:intl-\w+\/)?(track|album|playlist)\/(\w+)/);
@@ -61,3 +61,16 @@ quitar.onclick = () => {
 };
 try { campo.value = localStorage.getItem('pf-spotify') || ''; } catch { /* sin almacenamiento */ }
 document.body.append(boton, panel);
+
+// ---------- Música compartida: el enlace viaja a la mesa y cada uno pulsa ▶ ----------
+panel.querySelector('.compartir').onclick = () => {
+  const enlace = campo.value.trim();
+  if (document.getElementById('mesa').hidden) return alert('Entra a una mesa para compartir tu música.');
+  if (!/open\.spotify\.com\/(?:intl-\w+\/)?(track|album|playlist)\/\w+/.test(enlace)) return alert('Primero pega un enlace válido de Spotify.');
+  dispatchEvent(new CustomEvent('spotify-compartir', { detail: enlace }));
+};
+addEventListener('spotify-mesa', ev => {
+  const { enlace, nombre } = ev.detail;
+  campo.value = enlace; poner(enlace); panel.hidden = false;
+  panel.querySelector('.deQuien').textContent = `🎶 ${nombre} puso música para la mesa. Pulsa ▶ para escucharla.`;
+});

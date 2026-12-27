@@ -271,6 +271,9 @@ async function procesar(d) {
     } else if (a.tipo == 'ficha') { // estadísticas al día
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j) { j.ficha = a.ficha; await publicar(); }
+    } else if (a.tipo == 'musica') { // canción compartida con toda la mesa
+      m.musica = { n: Date.now(), enlace: a.enlace, nombre: m.jugadores.find(j => j.uid == a.uid)?.nombre || 'Un jugador' };
+      await publicar();
     } else if (a.tipo == 'salir') { // el jugador se va: se retira y queda en 0
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j && m.estado == 'mano' && m.jugadores[m.turno] == j) await jugar({ uid: a.uid, tipo: 'retirarse' });
@@ -374,7 +377,7 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
 // ---------- Pantalla de la mesa ----------
 const colorDe = n => `hsl(${[...n].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360} 55% 40%)`; // color único por nombre
 const dorso = j => `<span class="carta dorso chica ${j.dorso ? 'd-' + esc(j.dorso) : ''}"></span>`;
-let regaloVisto;
+let regaloVisto, musicaVista;
 function mostrarRegalo(g, lugar) { // la bebida viaja de un asiento al otro
   const de = lugar[g.de], para = lugar[g.para];
   if (!de || !para) return;
@@ -456,6 +459,10 @@ function render() {
   });
   $('jugadores').innerHTML = asientos + apuestas;
   lugar.crupier = { x: 50, y: 20 };
+  if (m.musica && m.musica.n !== musicaVista) { // también la recibe quien llega después
+    musicaVista = m.musica.n;
+    dispatchEvent(new CustomEvent('spotify-mesa', { detail: m.musica }));
+  }
   const nRegalo = m.regalo?.n || 0;
   if (regaloVisto !== undefined && nRegalo && nRegalo !== regaloVisto) mostrarRegalo(m.regalo, lugar);
   regaloVisto = nRegalo;
@@ -650,3 +657,7 @@ $('jugadores').onclick = ev => { // tocar el avatar de un compañero abre su per
   const j = m.jugadores.find(x => x.uid == ev.target.closest('.asiento').dataset.uid);
   if (j) verPerfil(j);
 };
+
+addEventListener('spotify-compartir', ev => {
+  addDoc(collection(refMesa(), 'acciones'), { tipo: 'musica', enlace: ev.detail, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
+});
