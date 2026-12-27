@@ -1,0 +1,63 @@
+// ===== Marcos temáticos, dorsos originales y reproductor de Spotify =====
+import { MARCOS, DORSOS } from "./tienda.js";
+
+const anillo = (forma, color, veces = 12) => Array.from({ length: veces }, (_, k) =>
+  `<path transform="rotate(${k * 360 / veces}) translate(0 -38)" d="${forma}" fill="${color}"/>`).join('');
+const futbol = '<path d="M-44 44V-40H44V44" fill="none" stroke="#fff" stroke-width="5"/><path d="M-44-28H44M-30-40v12M-10-40v12M10-40v12M30-40v12" stroke="#fff" stroke-width="1.5"/><circle cx="34" cy="36" r="13" fill="#fff" stroke="#111" stroke-width="2"/><path d="M34 30l6 4-2 7h-8l-2-7z" fill="#111"/>';
+
+const marcos = [ // id, nombre, precio, color del borde, dibujo
+  ['llamas', 'Aro de fuego', 4000, '#ff6a00', anillo('M-7 4Q-10-4 0-12Q-1-4 7-3Q10 4 0 7Z', '#ff8c1a')],
+  ['hojas', 'Naturaleza', 3000, '#2e8b3d', anillo('M0-10Q11 0 0 9Q-11 0 0-10Z', '#4fc35f')],
+  ['oceano', 'Océano', 3500, '#1179c4', anillo('M-11 3Q-5-10 6-6Q0-4 2 0Q8-2 11 3Q0 9-11 3Z', '#4fc8ff')],
+  ['viento', 'Viento', 3000, '#bfefff', anillo('M-13 2Q0-12 13-3Q2-6-13 2Z', '#e6fbff', 8)],
+  ['futbol', 'Fútbol', 2500, '#1f9d55', futbol]
+];
+const dorsos = [ // id, nombre, precio, emblema, color 1, color 2
+  ['mapa', 'Piratas: Mapa del tesoro', 3500, '✕', '#c89b5a', '#5a3a14'],
+  ['rumbo', 'Piratas: Rumbo norte', 3000, '✦', '#127a8a', '#06303a'],
+  ['ciudad', 'Héroes: Guardia nocturna', 3500, '☾', '#34418f', '#0b0f2a'],
+  ['cosmos', 'Héroes: Energía cósmica', 4000, '✺', '#a12b9a', '#24083a']
+];
+
+let css = '';
+marcos.forEach(([id, nombre, precio, color, dibujo]) => {
+  MARCOS.push({ id, nombre, precio });
+  const svg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-52 -52 104 104">${dibujo}</svg>`);
+  css += `.avatar.marco-${id}{position:relative;border-color:${color};box-shadow:0 0 16px ${color}}
+.avatar.marco-${id}::before{content:"";position:absolute;inset:-17px;background:url("data:image/svg+xml,${svg}") center/contain no-repeat;pointer-events:none;z-index:1}`;
+});
+dorsos.forEach(([id, nombre, precio, emblema, c1, c2]) => {
+  DORSOS.push({ id, nombre, precio });
+  css += `.carta.dorso.d-${id}{background:radial-gradient(circle,${c1} 0 30%,${c2} 75%);border-color:#ffe28a}
+.carta.dorso.d-${id}::before{content:"${emblema}";color:#ffe28a;font-size:1.3em}`;
+});
+document.head.insertAdjacentHTML('beforeend', `<style>${css}
+#tienda .producto .avatar{margin:12px}
+#btnSpotify{position:fixed;left:1rem;bottom:10.5rem;z-index:25;width:42px;height:42px;padding:0;border-radius:50%;background:#1db954}
+#spotify{position:fixed;left:4.5rem;bottom:1rem;z-index:26;width:min(320px,75vw);background:#10141a;border:2px solid #1db954;border-radius:14px;padding:.6rem;display:flex;flex-direction:column;gap:.4rem}
+#spotify iframe{width:100%;height:152px;border:0;border-radius:10px}
+</style>`);
+
+// Cada jugador elige su propia música: pega un enlace de canción, álbum o playlist
+const boton = document.createElement('button'), panel = document.createElement('div');
+boton.id = 'btnSpotify'; boton.title = 'Spotify'; boton.textContent = '♫';
+panel.id = 'spotify'; panel.hidden = true;
+panel.innerHTML = '<input placeholder="Pega un enlace de Spotify"><button>Cargar</button><div></div><button class="sec">Quitar y volver al jazz</button>';
+const campo = panel.querySelector('input'), [cargar, quitar] = panel.querySelectorAll('button'), visor = panel.querySelector('div');
+const musicaPropia = activa => dispatchEvent(new CustomEvent('musica-propia', { detail: activa }));
+function poner(enlace) {
+  const r = enlace.match(/open\.spotify\.com\/(?:intl-\w+\/)?(track|album|playlist)\/(\w+)/);
+  if (!r) return alert('Copia el enlace desde Spotify: Compartir → Copiar enlace.');
+  visor.innerHTML = `<iframe src="https://open.spotify.com/embed/${r[1]}/${r[2]}" allow="autoplay; encrypted-media"></iframe>`;
+  try { localStorage.setItem('pf-spotify', enlace); } catch { /* sin almacenamiento */ }
+  musicaPropia(true);
+}
+boton.onclick = () => panel.hidden = !panel.hidden;
+cargar.onclick = () => poner(campo.value.trim());
+quitar.onclick = () => {
+  visor.innerHTML = ''; campo.value = '';
+  try { localStorage.removeItem('pf-spotify'); } catch { /* sin almacenamiento */ }
+  musicaPropia(false);
+};
+try { campo.value = localStorage.getItem('pf-spotify') || ''; } catch { /* sin almacenamiento */ }
+document.body.append(boton, panel);
