@@ -617,16 +617,18 @@ decidir.onclick = ev => {
 const botonPropina = document.createElement('button'), propinas = document.createElement('div');
 botonPropina.className = 'sec'; botonPropina.textContent = '💵 Propina';
 propinas.className = 'avisoTiempo fila'; propinas.hidden = true; propinas.style.top = '10rem';
-propinas.innerHTML = '<span>Propina a la crupier</span><button data-n="10">10</button><button data-n="50">50</button><button data-n="100">100</button><button class="sec" data-n="0">Cerrar</button>';
+propinas.innerHTML = '<span>Propina a la crupier</span><input type="number" min="1" step="1" placeholder="Monto libre" aria-label="Monto de la propina"><button data-n="dar">Dar</button><button class="sec" data-n="cerrar">Cerrar</button>';
 $('btnInvitar').before(botonPropina);
 $('mesa').append(propinas);
 botonPropina.onclick = () => propinas.hidden = !propinas.hidden;
 propinas.onclick = async ev => {
   const b = ev.target.closest('button'); if (!b) return;
-  propinas.hidden = true;
-  const monto = +b.dataset.n;
-  if (!monto) return;
-  if (perfil.monedas < monto) return alert('No te alcanzan las monedas.');
+  const caja = propinas.querySelector('input');
+  if (b.dataset.n == 'cerrar') return propinas.hidden = true;
+  const monto = Math.floor(+caja.value);
+  if (!(monto >= 1)) return alert('Escribe cuánto quieres dar (mínimo 1).');
+  if (perfil.monedas < monto) return alert(`Solo tienes ${perfil.monedas} monedas.`);
+  propinas.hidden = true; caja.value = '';
   perfil.monedas -= monto; await guardarPerfil(); pintarPerfil();
   anotar('Propina a la crupier', -monto);
   await addDoc(collection(refMesa(), 'acciones'), { tipo: 'propina', monto, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
