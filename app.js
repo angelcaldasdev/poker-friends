@@ -13,6 +13,7 @@ import { montarAcceso, esperarRegistro } from "./sesion.js"; // acceso a la cuen
 import "./mejoras.js"; // suspenso, reparto automático y victoria
 import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebidas
 import "./temas.js"; // colecciones de héroes y piratas
+import "./novedades.js"; // marcos, dorsos y Spotify
 import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
 
 const app = initializeApp({
@@ -222,7 +223,8 @@ function vencer(n) { // sin respuesta: pasa si es gratis; si hay que pagar, se r
   if (m.estado != 'mano' || m.jugada !== n) return;
   const j = m.jugadores[m.turno];
   const fuera = j.ronda < m.apuesta;
-  m.aviso = { n: Date.now(), texto: `⏰ ${j.nombre} superó el tiempo para apostar y ${fuera ? 'queda fuera de la mano' : 'pasa'}` };
+  const antes = m.aviso?.mano === m.mano ? m.aviso.texto + ' · ' : '';
+  m.aviso = { mano: m.mano, texto: antes + `⏰ ${j.nombre} superó el tiempo para apostar y ${fuera ? 'queda fuera de la mano' : 'pasa'}` };
   return jugar({ uid: j.uid, tipo: fuera ? 'retirarse' : 'igualar' });
 }
 const siguiente = (desde, ok = j => !j.doblado && !j.allin) => {
@@ -257,6 +259,11 @@ async function procesar(d) {
         m.decide = '';
         await publicar();
       }
+    } else if (a.tipo == 'propina') {
+      const quien = m.jugadores.find(j => j.uid == a.uid)?.nombre || 'Un jugador';
+      m.regalo = { n: Date.now(), de: a.uid, para: 'crupier', emoji: '💵' };
+      m.mensaje = `💛 La crupier agradece ${+a.monto} de propina a ${quien}`;
+      await publicar();
     } else if (a.tipo == 'salir') { // el jugador se va: se retira y queda en 0
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j && m.estado == 'mano' && m.jugadores[m.turno] == j) await jugar({ uid: a.uid, tipo: 'retirarse' });
@@ -368,7 +375,7 @@ function mostrarRegalo(g, lugar) { // la bebida viaja de un asiento al otro
   e.className = 'regaloVuelo'; e.textContent = g.emoji; e.style.position = 'absolute';
   document.querySelector('.mesaWrap').append(e);
   e.animate([{ left: de.x + '%', top: de.y + '%' }, { left: para.x + '%', top: para.y + '%' }],
-    { duration: 1200, easing: 'ease-in-out', fill: 'both' }).onfinish = () => setTimeout(() => e.remove(), 2500);
+    { duration: 1200, easing: 'ease-in-out', fill: 'both' }).onfinish = () => setTimeout(() => e.remove(), g.para == 'crupier' ? 4000 : 45000);
 }
 
 function describirMano(cartas) {
@@ -412,8 +419,8 @@ function render() {
   const quien = m.decide && m.jugadores.find(j => j.uid == m.decide)?.nombre;
   $('mensaje').textContent = m.decide ? `⏳ ${quien} está decidiendo si mostrará sus cartas…` : fin && !e.listo ? 'Mostrando cartas…' : m.mensaje || '';
   $('decidir').hidden = !(fin && m.decide == usuario.uid);
-  if (m.aviso && m.aviso.n !== avisoVisto) { if (avisoVisto !== undefined) mostrarAviso(m.aviso.texto); }
-  avisoVisto = m.aviso?.n || 0;
+  avisoMano.hidden = !(m.aviso && m.aviso.mano === m.mano);
+  avisoMano.textContent = m.aviso?.texto || '';
   $('comunes').innerHTML = m.comunitarias.slice(0, e.comunes).map(c => carta(c)).join('');
 
   // Asientos en óvalo: yo siempre abajo
@@ -441,6 +448,7 @@ function render() {
     if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
   });
   $('jugadores').innerHTML = asientos + apuestas;
+  lugar.crupier = { x: 50, y: 20 };
   const nRegalo = m.regalo?.n || 0;
   if (regaloVisto !== undefined && nRegalo && nRegalo !== regaloVisto) mostrarRegalo(m.regalo, lugar);
   regaloVisto = nRegalo;
@@ -594,13 +602,9 @@ botonBebidas.onclick = () => abrirRegalos({
   }
 });
 
-let avisoVisto;
-function mostrarAviso(texto) {
-  const d = document.createElement('div');
-  d.className = 'avisoTiempo'; d.textContent = texto;
-  document.body.append(d);
-  setTimeout(() => d.remove(), 4500);
-}
+const avisoMano = document.createElement('div');
+avisoMano.className = 'avisoTiempo'; avisoMano.hidden = true;
+$('mesa').append(avisoMano);
 const decidir = document.createElement('div'); // botones para el ganador sin rivales
 decidir.id = 'decidir'; decidir.className = 'fila'; decidir.hidden = true;
 decidir.innerHTML = '<button data-v="1">Mostrar mis cartas</button><button class="sec" data-v="0">No mostrar</button>';
@@ -608,4 +612,22 @@ document.querySelector('.panel').append(decidir);
 decidir.onclick = ev => {
   const b = ev.target.closest('button'); if (!b) return;
   decidir.hidden = true; enviar('mostrar', +b.dataset.v);
+};
+
+const botonPropina = document.createElement('button'), propinas = document.createElement('div');
+botonPropina.className = 'sec'; botonPropina.textContent = '💵 Propina';
+propinas.className = 'avisoTiempo fila'; propinas.hidden = true; propinas.style.top = '10rem';
+propinas.innerHTML = '<span>Propina a la crupier</span><button data-n="10">10</button><button data-n="50">50</button><button data-n="100">100</button><button class="sec" data-n="0">Cerrar</button>';
+$('btnInvitar').before(botonPropina);
+$('mesa').append(propinas);
+botonPropina.onclick = () => propinas.hidden = !propinas.hidden;
+propinas.onclick = async ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  propinas.hidden = true;
+  const monto = +b.dataset.n;
+  if (!monto) return;
+  if (perfil.monedas < monto) return alert('No te alcanzan las monedas.');
+  perfil.monedas -= monto; await guardarPerfil(); pintarPerfil();
+  anotar('Propina a la crupier', -monto);
+  await addDoc(collection(refMesa(), 'acciones'), { tipo: 'propina', monto, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
 };
