@@ -221,7 +221,9 @@ const publicar = () => {
 function vencer(n) { // sin respuesta: pasa si es gratis; si hay que pagar, se retira
   if (m.estado != 'mano' || m.jugada !== n) return;
   const j = m.jugadores[m.turno];
-  return jugar({ uid: j.uid, tipo: j.ronda < m.apuesta ? 'retirarse' : 'igualar' });
+  const fuera = j.ronda < m.apuesta;
+  m.aviso = { n: Date.now(), texto: `⏰ ${j.nombre} superó el tiempo para apostar y ${fuera ? 'queda fuera de la mano' : 'pasa'}` };
+  return jugar({ uid: j.uid, tipo: fuera ? 'retirarse' : 'igualar' });
 }
 const siguiente = (desde, ok = j => !j.doblado && !j.allin) => {
   const n = m.jugadores.length;
@@ -249,6 +251,12 @@ async function procesar(d) {
     } else if (a.tipo == 'regalo') { // bebida enviada a otro jugador
       m.regalo = { n: Date.now(), de: a.uid, para: a.para, emoji: a.emoji, nombre: a.nombre };
       await publicar();
+    } else if (a.tipo == 'mostrar') { // el ganador sin rivales elige si enseña sus cartas
+      if (m.decide == a.uid) {
+        if (a.monto) m.reveladas[a.uid] = manosMem[a.uid];
+        m.decide = '';
+        await publicar();
+      }
     } else if (a.tipo == 'salir') { // el jugador se va: se retira y queda en 0
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j && m.estado == 'mano' && m.jugadores[m.turno] == j) await jugar({ uid: a.uid, tipo: 'retirarse' });
@@ -278,6 +286,7 @@ async function iniciarMano() {
   m.turno = siguiente(bb);
   m.mensaje = `Nueva mano. Ciegas ${grande / 2} / ${grande}.`;
   m.ganadores = [];
+  m.decide = '';
   if (m.turno < 0) return avanzar();
   await publicar();
 }
@@ -319,6 +328,12 @@ function cerrarRonda() {
 
 function showdown() { // reparte el bote principal y los secundarios (all-in)
   const vivos = m.jugadores.filter(j => !j.doblado), pts = {}, txt = [];
+  m.jugadores.forEach(j => j.antes = j.fichas);
+  m.decide = vivos.length == 1 && manosMem[vivos[0].uid] ? vivos[0].uid : '';
+  if (m.decide) { // 7 segundos para elegir
+    const n = m.mano;
+    setTimeout(() => { cola = cola.then(() => { if (m.mano === n && m.decide) { m.decide = ''; return publicar(); } }).catch(console.error); }, 7000);
+  }
   if (vivos.length > 1) vivos.forEach(j => { pts[j.uid] = mejorMano([...manosMem[j.uid], ...m.comunitarias]); m.reveladas[j.uid] = manosMem[j.uid]; });
   let previo = 0;
   const premios = {};
@@ -362,15 +377,44 @@ function describirMano(cartas) {
   return nombre[0].toUpperCase() + nombre.slice(1);
 }
 
+// Al terminar la mano: primero la mesa (3, 1, 1), luego cada jugador en orden y al final el ganador
+let vistas, show = { mano: null };
+function etapa() {
+  const total = m.comunitarias.length;
+  if (m.estado != 'fin') { if (m.estado == 'mano') vistas = total; return { comunes: total, abiertas: [], listo: false }; }
+  if (m.decide) return { comunes: total, abiertas: [], listo: false };
+  if (show.mano !== m.mano) {
+    const n = m.jugadores.length;
+    const orden = m.jugadores.map((_, i) => m.jugadores[(m.boton + 1 + i) % n].uid).filter(u => m.reveladas[u]);
+    let c = vistas ?? total, ms = 0;
+    const tablero = [], manos = [], desde = c;
+    while (c < total) { ms += c < 3 ? 900 : 1900; c = c < 3 ? Math.min(3, total) : c + 1; tablero.push([ms, c]); }
+    orden.forEach(u => { ms += 1400; manos.push([ms, u]); });
+    const fin = vistas === undefined || !ms ? 0 : ms + 1200;
+    show = { mano: m.mano, t0: Date.now(), desde, tablero, manos, fin };
+    if (fin) [...tablero, ...manos, [fin]].forEach(([cuando]) => setTimeout(render, cuando + 30));
+  }
+  const pasado = Date.now() - show.t0, listo = pasado >= show.fin;
+  const comunes = listo ? total : show.tablero.reduce((c, [ms, k]) => pasado >= ms ? k : c, show.desde);
+  const abiertas = show.manos.filter(([ms]) => listo || pasado >= ms).map(x => x[1]);
+  if (listo) abiertas.push(...Object.keys(m.reveladas));
+  return { comunes, abiertas, listo };
+}
+
 function render() {
   if (!m) return;
+  const e = etapa(), fin = m.estado == 'fin';
   if (m.jugada !== visto) { visto = m.jugada; inicio = Date.now(); }
   if (m.mano !== manoPrevia) { manoPrevia = m.mano; previa = ''; }
   if (previa == 'igualar' && m.apuesta > tope) previa = ''; // si subieron, no igualar a ciegas
   $('codigoMesa').textContent = codigo;
   $('bote').textContent = m.bote;
-  $('mensaje').textContent = m.mensaje || '';
-  $('comunes').innerHTML = m.comunitarias.map(c => carta(c)).join('');
+  const quien = m.decide && m.jugadores.find(j => j.uid == m.decide)?.nombre;
+  $('mensaje').textContent = m.decide ? `⏳ ${quien} está decidiendo si mostrará sus cartas…` : fin && !e.listo ? 'Mostrando cartas…' : m.mensaje || '';
+  $('decidir').hidden = !(fin && m.decide == usuario.uid);
+  if (m.aviso && m.aviso.n !== avisoVisto) { if (avisoVisto !== undefined) mostrarAviso(m.aviso.texto); }
+  avisoVisto = m.aviso?.n || 0;
+  $('comunes').innerHTML = m.comunitarias.slice(0, e.comunes).map(c => carta(c)).join('');
 
   // Asientos en óvalo: yo siempre abajo
   const n = m.jugadores.length, yo = Math.max(0, m.jugadores.findIndex(j => j.uid == usuario.uid));
@@ -385,15 +429,15 @@ function render() {
     lugar[j.uid] = { x, y };
     if (j.total > (previos[j.uid] || 0)) volar(x, y);
     previos[j.uid] = j.total;
-    const enMano = m.estado == 'mano' && !j.doblado, rev = m.reveladas[j.uid];
+    const enMano = !j.doblado && (m.estado == 'mano' || (fin && !e.listo)), rev = (!fin || e.abiertas.includes(j.uid)) && m.reveladas[j.uid];
     const cartasAsiento = rev ? rev.map(c => carta(c, true)).join('') : (enMano && j.uid != usuario.uid ? dorso(j).repeat(2) : '');
     const etiqueta = j.allin ? '<em class="etiqueta">ALL-IN</em>' : (j.doblado && m.estado == 'mano' ? '<em class="etiqueta gris">Fuera</em>' : '');
     const barra = i == m.turno ? `<i class="reloj" style="animation-delay:-${Date.now() - inicio}ms"></i>` : '';
-    const gano = m.estado == 'fin' && m.ganadores?.some(g => g.uid == j.uid);
+    const gano = fin && e.listo && m.ganadores?.some(g => g.uid == j.uid);
     asientos += `<div class="asiento ${gano ? 'ganador' : ''} ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
       <div class="cartasAsiento">${cartasAsiento}</div>
       <div class="avatar ${j.marco ? 'marco-' + esc(j.marco) : ''}" style="background:${colorDe(j.nombre)}">${avatarHtml(j.avatar, j.foto, j.nombre)}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
-      <div class="placa"><span>${esc(j.nombre)}</span><strong>${j.fichas}</strong></div>${barra}${etiqueta}${j.mascota ? '<img class="mascota" src="misha.svg" alt="Misha">' : ''}</div>`;
+      <div class="placa"><span>${esc(j.nombre)}</span><strong>${fin && !e.listo ? j.antes ?? j.fichas : j.fichas}</strong></div>${barra}${etiqueta}${j.mascota ? '<img class="mascota" src="misha.svg" alt="Misha">' : ''}</div>`;
     if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
   });
   $('jugadores').innerHTML = asientos + apuestas;
@@ -401,14 +445,14 @@ function render() {
   if (regaloVisto !== undefined && nRegalo && nRegalo !== regaloVisto) mostrarRegalo(m.regalo, lugar);
   regaloVisto = nRegalo;
   if (m.estado == 'mano') limpiarVictoria();
-  else if (m.estado == 'fin' && m.ganadores?.length && celebrado !== m.mano) {
+  else if (fin && e.listo && m.ganadores?.length && celebrado !== m.mano) {
     celebrado = m.mano;
     celebrar(m.ganadores.map(g => ({ ...g, ...lugar[g.uid] })));
   }
 
   // Panel inferior
   $('misCartas').innerHTML = misCartas.map(c => carta(c)).join('');
-  $('manoActual').textContent = m.estado != 'espera' && misCartas.length ? 'Tu jugada: ' + describirMano([...misCartas, ...m.comunitarias]) : '';
+  $('manoActual').textContent = m.estado != 'espera' && misCartas.length ? 'Tu jugada: ' + describirMano([...misCartas, ...m.comunitarias.slice(0, e.comunes)]) : '';
   const t = m.jugadores[m.turno], miTurno = m.estado == 'mano' && t && t.uid == usuario.uid;
   const yoJ = m.jugadores.find(j => j.uid == usuario.uid);
   if (miTurno && previa && enviado !== m.jugada) { // ejecuta la jugada marcada
@@ -427,14 +471,14 @@ function render() {
     if (preparada !== m.jugada) { preparada = m.jugada; poner(min); } else revisar();
   }
   // Recarga en la misma mesa y registro de cada mano en tu historial
-  $('btnRecomprar').hidden = !(yoJ && yoJ.fichas <= 0 && (m.estado != 'mano' || yoJ.doblado));
+  $('btnRecomprar').hidden = !(yoJ && yoJ.fichas <= 0 && ((m.estado != 'mano' && (!fin || e.listo)) || yoJ.doblado));
   $('btnRecomprar').textContent = `Recargar ${entradaDe(m)} fichas`;
-  if (!saliendo && m.estado == 'fin' && yoJ && yoJ.total > 0 && perfil && perfil.ultimaMano !== codigo + ':' + m.mano) {
+  if (!saliendo && fin && e.listo && yoJ && yoJ.total > 0 && perfil && perfil.ultimaMano !== codigo + ':' + m.mano) {
     const neto = yoJ.fichas - (yoJ.inicio ?? yoJ.fichas);
     perfil.ultimaMano = codigo + ':' + m.mano; perfil.neto = (perfil.neto || 0) + neto;
     guardarPerfil(); anotar('mano', neto, { mano: m.mano, saldo: yoJ.fichas });
   }
-  $('btnIniciar').hidden = !(esHost && m.estado != 'mano' && m.jugadores.filter(j => j.fichas > 0).length > 1);
+  $('btnIniciar').hidden = !(esHost && m.estado != 'mano' && (!fin || e.listo) && m.jugadores.filter(j => j.fichas > 0).length > 1);
 }
 
 // ---------- Otros botones ----------
@@ -549,3 +593,19 @@ botonBebidas.onclick = () => abrirRegalos({
     await addDoc(collection(refMesa(), 'acciones'), { tipo: 'regalo', uid: usuario.uid, para, emoji: regalo.emoji, nombre: regalo.nombre, ts: serverTimestamp() }).catch(avisar);
   }
 });
+
+let avisoVisto;
+function mostrarAviso(texto) {
+  const d = document.createElement('div');
+  d.className = 'avisoTiempo'; d.textContent = texto;
+  document.body.append(d);
+  setTimeout(() => d.remove(), 4500);
+}
+const decidir = document.createElement('div'); // botones para el ganador sin rivales
+decidir.id = 'decidir'; decidir.className = 'fila'; decidir.hidden = true;
+decidir.innerHTML = '<button data-v="1">Mostrar mis cartas</button><button class="sec" data-v="0">No mostrar</button>';
+document.querySelector('.panel').append(decidir);
+decidir.onclick = ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  decidir.hidden = true; enviar('mostrar', +b.dataset.v);
+};

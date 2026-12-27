@@ -1,7 +1,7 @@
 // ===== Revelado con suspenso, reparto automático y victoria sin tapar las cartas =====
 const ESPERA = 10; // segundos antes de repartir la siguiente mano
 const $ = id => document.getElementById(id);
-const comunes = $('comunes'), mensaje = $('mensaje'), mesa = document.querySelector('.mesaWrap');
+const comunes = $('comunes'), mesa = document.querySelector('.mesaWrap');
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 @keyframes voltear{0%{transform:rotateY(180deg) scale(1.15);filter:brightness(0)}49%{filter:brightness(0)}50%{filter:brightness(1)}100%{transform:none}}
@@ -11,39 +11,22 @@ body>.victoria p{font-size:1rem}
 .cartaVuelo{position:absolute;z-index:6;pointer-events:none}
 </style>`);
 
-// ---------- Cartas comunes una por una ----------
-let turnos = [], finRevelado = 0, carteles = [];
+// ---------- Cada carta nueva de la mesa se voltea (las etapas las marca app.js) ----------
+let turnos = [];
 new MutationObserver(() => {
   const cartas = [...comunes.children], ahora = Date.now();
-  if (cartas.length < turnos.length) { // mano nueva
-    turnos = []; finRevelado = 0;
-    carteles.forEach(clearTimeout);
-    document.querySelector('body>.victoria')?.remove();
-  }
-  const nuevas = cartas.length - turnos.length;
-  if (nuevas > 0) {
-    let cuando = Math.max(ahora, finRevelado);
-    for (let i = turnos.length; i < cartas.length; i++) {
-      // el turn y el river esperan más, para el suspenso
-      cuando += i < 3 ? 350 : 1600;
-      turnos[i] = cuando;
-    }
-    finRevelado = cuando + 700;
-    mensaje.style.visibility = 'hidden';
-    carteles.push(setTimeout(() => mensaje.style.visibility = '', finRevelado - ahora));
-  }
+  if (cartas.length < turnos.length) { turnos = []; document.querySelector('body>.victoria')?.remove(); }
+  for (let i = turnos.length, k = 0; i < cartas.length; i++, k++) turnos[i] = ahora + k * 300;
   cartas.forEach((c, i) => c.style.animation = `voltear .7s ${turnos[i] - ahora}ms both`);
 }).observe(comunes, { childList: true });
 
-// ---------- El cartel de victoria espera a la última carta y sale arriba ----------
+// ---------- El cartel de victoria sale arriba ----------
 new MutationObserver(cambios => cambios.forEach(c => c.addedNodes.forEach(n => {
   if (!n.classList?.contains('victoria')) return;
-  n.remove();
   const copia = n.cloneNode(true); // efectos.js borra el original a los 6 s
-  carteles.push(setTimeout(() => {
-    document.body.append(copia);
-    setTimeout(() => copia.remove(), 5000);
-  }, Math.max(0, finRevelado - Date.now())));
+  n.remove();
+  document.body.append(copia);
+  setTimeout(() => copia.remove(), 5000);
 }))).observe(mesa, { childList: true });
 
 // ---------- La crupier reparte ----------
