@@ -14,6 +14,7 @@ import "./mejoras.js"; // suspenso, reparto automático y victoria
 import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebidas
 import "./temas.js"; // colecciones de héroes y piratas
 import "./novedades.js"; // marcos, dorsos y Spotify
+import { resumen, verPerfil } from "./perfil.js"; // perfil de compañeros
 import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
 
 const app = initializeApp({
@@ -73,7 +74,7 @@ onAuthStateChanged(auth, u => {
 });
 
 // ---------- Lobby ----------
-const estilo = () => ({ marco: perfil.marco || '', dorso: perfil.dorso || '', mascota: perfil.mascota || '' });
+const estilo = () => ({ marco: perfil.marco || '', dorso: perfil.dorso || '', mascota: perfil.mascota || '', ficha: resumen(perfil) });
 const MINIMO = 50; // entrada estándar y mínima
 const entradaDe = t => t?.entrada || 2000; // las mesas antiguas eran de 2000
 const ciegaGrande = t => 2 * Math.max(1, Math.floor(entradaDe(t) / 200));
@@ -121,6 +122,10 @@ function entrar() {
 
 // ---------- Acciones del jugador ----------
 function enviar(tipo, monto = 0) {
+  if (['subir', 'igualar', 'retirarse'].includes(tipo)) { // forma de juego (igualar sin deuda es "pasar")
+    const gratis = tipo == 'igualar' && m.apuesta <= yoMismo().ronda;
+    if (!gratis) { perfil.stats ||= {}; perfil.stats[tipo] = (perfil.stats[tipo] || 0) + 1; }
+  }
   if (tipo != 'salir' && tipo != 'prorroga') { enviado = m.jugada; $('acciones').hidden = true; } // evita el doble envío
   return addDoc(collection(refMesa(), 'acciones'), { tipo, monto, uid: usuario.uid, ts: serverTimestamp() })
     .catch(e => { enviado = null; render(); avisar(e); });
@@ -223,8 +228,7 @@ function vencer(n) { // sin respuesta: pasa si es gratis; si hay que pagar, se r
   if (m.estado != 'mano' || m.jugada !== n) return;
   const j = m.jugadores[m.turno];
   const fuera = j.ronda < m.apuesta;
-  const antes = m.aviso?.mano === m.mano ? m.aviso.texto + ' · ' : '';
-  m.aviso = { mano: m.mano, texto: antes + `⏰ ${j.nombre} superó el tiempo para apostar y ${fuera ? 'queda fuera de la mano' : 'pasa'}` };
+  m.aviso = { mano: m.mano, texto: `⏰ ${j.nombre} superó el tiempo para apostar y ${fuera ? 'queda fuera de la mano' : 'pasa'}` };
   return jugar({ uid: j.uid, tipo: fuera ? 'retirarse' : 'igualar' });
 }
 const siguiente = (desde, ok = j => !j.doblado && !j.allin) => {
@@ -248,7 +252,7 @@ async function procesar(d) {
         Object.assign(ya, { nombre: a.nombre || ya.nombre, avatar: a.avatar || '', foto: a.foto || '' });
         if (a.entrada) ya.fichas = entradaDe(m);
       } else m.jugadores.push(nuevoJugador({ uid: a.uid, displayName: a.nombre, photoURL: a.foto }, a.avatar, entradaDe(m)));
-      Object.assign(m.jugadores.find(j => j.uid == a.uid), { marco: a.marco || '', dorso: a.dorso || '', mascota: a.mascota || '' });
+      Object.assign(m.jugadores.find(j => j.uid == a.uid), { marco: a.marco || '', dorso: a.dorso || '', mascota: a.mascota || '', ficha: a.ficha || null });
       await publicar();
     } else if (a.tipo == 'regalo') { // bebida enviada a otro jugador
       m.regalo = { n: Date.now(), de: a.uid, para: a.para, emoji: a.emoji, nombre: a.nombre };
@@ -264,6 +268,9 @@ async function procesar(d) {
       m.regalo = { n: Date.now(), de: a.uid, para: 'crupier', emoji: '💵' };
       m.mensaje = `💛 La crupier agradece ${+a.monto} de propina a ${quien}`;
       await publicar();
+    } else if (a.tipo == 'ficha') { // estadísticas al día
+      const j = m.jugadores.find(x => x.uid == a.uid);
+      if (j) { j.ficha = a.ficha; await publicar(); }
     } else if (a.tipo == 'salir') { // el jugador se va: se retira y queda en 0
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j && m.estado == 'mano' && m.jugadores[m.turno] == j) await jugar({ uid: a.uid, tipo: 'retirarse' });
@@ -441,7 +448,7 @@ function render() {
     const etiqueta = j.allin ? '<em class="etiqueta">ALL-IN</em>' : (j.doblado && m.estado == 'mano' ? '<em class="etiqueta gris">Fuera</em>' : '');
     const barra = i == m.turno ? `<i class="reloj" style="animation-delay:-${Date.now() - inicio}ms"></i>` : '';
     const gano = fin && e.listo && m.ganadores?.some(g => g.uid == j.uid);
-    asientos += `<div class="asiento ${gano ? 'ganador' : ''} ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
+    asientos += `<div data-uid="${esc(j.uid)}" class="asiento ${gano ? 'ganador' : ''} ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
       <div class="cartasAsiento">${cartasAsiento}</div>
       <div class="avatar ${j.marco ? 'marco-' + esc(j.marco) : ''}" style="background:${colorDe(j.nombre)}">${avatarHtml(j.avatar, j.foto, j.nombre)}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
       <div class="placa"><span>${esc(j.nombre)}</span><strong>${fin && !e.listo ? j.antes ?? j.fichas : j.fichas}</strong></div>${barra}${etiqueta}${j.mascota ? '<img class="mascota" src="misha.svg" alt="Misha">' : ''}</div>`;
@@ -484,7 +491,11 @@ function render() {
   if (!saliendo && fin && e.listo && yoJ && yoJ.total > 0 && perfil && perfil.ultimaMano !== codigo + ':' + m.mano) {
     const neto = yoJ.fichas - (yoJ.inicio ?? yoJ.fichas);
     perfil.ultimaMano = codigo + ':' + m.mano; perfil.neto = (perfil.neto || 0) + neto;
+    perfil.stats ||= {};
+    perfil.stats.manos = (perfil.stats.manos || 0) + 1;
+    if (m.ganadores?.some(g => g.uid == usuario.uid)) perfil.stats.ganadas = (perfil.stats.ganadas || 0) + 1;
     guardarPerfil(); anotar('mano', neto, { mano: m.mano, saldo: yoJ.fichas });
+    addDoc(collection(refMesa(), 'acciones'), { tipo: 'ficha', uid: usuario.uid, ficha: resumen(perfil), ts: serverTimestamp() }).catch(console.error);
   }
   $('btnIniciar').hidden = !(esHost && m.estado != 'mano' && (!fin || e.listo) && m.jugadores.filter(j => j.fichas > 0).length > 1);
 }
@@ -632,4 +643,10 @@ propinas.onclick = async ev => {
   perfil.monedas -= monto; await guardarPerfil(); pintarPerfil();
   anotar('Propina a la crupier', -monto);
   await addDoc(collection(refMesa(), 'acciones'), { tipo: 'propina', monto, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
+};
+
+$('jugadores').onclick = ev => { // tocar el avatar de un compañero abre su perfil
+  if (!ev.target.closest('.avatar')) return;
+  const j = m.jugadores.find(x => x.uid == ev.target.closest('.asiento').dataset.uid);
+  if (j) verPerfil(j);
 };
