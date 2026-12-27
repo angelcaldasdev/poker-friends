@@ -42,7 +42,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>${css}
 const boton = document.createElement('button'), panel = document.createElement('div');
 boton.id = 'btnSpotify'; boton.title = 'Spotify'; boton.textContent = '♫';
 panel.id = 'spotify'; panel.hidden = true;
-panel.innerHTML = '<input placeholder="Pega un enlace de Spotify"><button>Cargar</button><div></div><button class="sec">Quitar y volver al jazz</button>';
+panel.innerHTML = '<input placeholder="Pega un enlace de Spotify"><button>Cargar</button><div></div><small>¿Suena solo una muestra? En PC, <a href="https://accounts.spotify.com/login" target="_blank" rel="noopener" style="color:#1db954">inicia sesión en Spotify</a> con este navegador y vuelve a cargar.</small><button class="sec">Quitar y volver al jazz</button>';
 const campo = panel.querySelector('input'), [cargar, quitar] = panel.querySelectorAll('button'), visor = panel.querySelector('div');
 const musicaPropia = activa => dispatchEvent(new CustomEvent('musica-propia', { detail: activa }));
 function poner(enlace) {
