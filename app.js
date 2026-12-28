@@ -48,6 +48,11 @@ let saliendo = false;
 $('btnSalir').onclick = async () => { // al salir, tus fichas vuelven a tu bolsa
   if (saliendo) return;
   const yo = m && m.jugadores.find(j => j.uid == usuario.uid);
+  if (perfil.pendiente?.mesa == codigo && !(yo && yo.fichas > 0)) { // pagaste y aún no te sentaban
+    saliendo = true;
+    await devolverPendiente().catch(avisar);
+    return location.reload();
+  }
   if (!yo) return location.reload();
   const fichas = Math.max(0, yo.fichas), mano = m.mano; // se guardan ANTES de salir
   const enJuego = m.estado == 'mano' && yo.total > 0, neto = fichas - (yo.inicio ?? fichas);
@@ -75,6 +80,8 @@ onAuthStateChanged(auth, u => {
 
 // ---------- Lobby ----------
 const estilo = () => ({ marco: perfil.marco || '', dorso: perfil.dorso || '', mascota: perfil.mascota || '', ficha: resumen(perfil) });
+const MAXIMO = 9; // jugadores por mesa
+const sentadosDe = d => d.jugadores.filter(j => !j.salio).length;
 const MINIMO = 50; // entrada estándar y mínima
 const entradaDe = t => t?.entrada || 2000; // las mesas antiguas eran de 2000
 const ciegaGrande = t => 2 * Math.max(1, Math.floor(entradaDe(t) / 200));
@@ -98,6 +105,10 @@ $('btnUnirse').onclick = async () => {
     codigo = $('codigo').value.trim().toUpperCase();
     const s = await getDoc(refMesa());
     if (!s.exists()) return alert('Esa mesa no existe. Revisa el código.');
+    await devolverPendiente(); // recupera un pago anterior que quedó en el aire
+    const d = s.data(), yaEsta = d.jugadores.some(j => j.uid == usuario.uid && !j.salio);
+    if (d.cerrada && d.anfitrion != usuario.uid) return alert('El creador salió de esta mesa. Pide que creen una nueva.');
+    if (!yaEsta && sentadosDe(d) >= MAXIMO) return alert(`La mesa está llena (${MAXIMO} jugadores). No puede entrar nadie más.`);
     esHost = s.data().anfitrion == usuario.uid; // si el anfitrión recarga, vuelve a ser crupier
     // solo no pagas si tu bolsa dice que sigues sentado en esta mesa y aún tienes fichas
     const sentado = perfil.enMesa == codigo && s.data().jugadores.some(j => j.uid == usuario.uid && j.fichas > 0);
@@ -248,6 +259,9 @@ async function procesar(d) {
   try {
     if (a.tipo == 'unirse') {
       const ya = m.jugadores.find(j => j.uid == a.uid);
+      if ((!ya || ya.salio) && sentadosDe(m) >= MAXIMO) return; // mesa llena
+      if (ya) ya.salio = false;
+      if (a.uid == m.anfitrion) m.cerrada = false;
       if (ya) { // ya estaba sentado: se actualiza y, si pagó de nuevo, recibe sus fichas
         Object.assign(ya, { nombre: a.nombre || ya.nombre, avatar: a.avatar || '', foto: a.foto || '' });
         if (a.entrada) ya.fichas = entradaDe(m);
@@ -277,7 +291,8 @@ async function procesar(d) {
     } else if (a.tipo == 'salir') { // el jugador se va: se retira y queda en 0
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j && m.estado == 'mano' && m.jugadores[m.turno] == j) await jugar({ uid: a.uid, tipo: 'retirarse' });
-      if (j) { j.doblado = true; j.fichas = 0; }
+      if (j) { j.doblado = true; j.fichas = 0; j.salio = true; }
+      if (a.uid == m.anfitrion) m.cerrada = true;
       if (m.estado == 'mano' && m.jugadores.filter(x => !x.doblado).length == 1) showdown();
       await publicar();
     } else if (a.tipo == 'prorroga') { // está escribiendo en el chat: se reinicia su reloj (una vez por turno)
@@ -288,6 +303,8 @@ async function procesar(d) {
 }
 
 async function iniciarMano() {
+  m.boton = m.jugadores.slice(0, m.boton + 1).filter(j => !j.salio).length - 1;
+  m.jugadores = m.jugadores.filter(j => !j.salio); // los que se fueron dejan la mesa
   if (m.jugadores.filter(j => j.fichas > 0).length < 2) return alert('Se necesitan al menos 2 jugadores con fichas.');
   m.jugadores.forEach(j => { j.ronda = 0; j.total = 0; j.allin = false; j.actuo = false; j.doblado = j.fichas <= 0; j.inicio = j.fichas; });
   mazo = barajar(); manosMem = {}; m.comunitarias = []; m.reveladas = {}; m.fase = 'preflop'; m.estado = 'mano';
@@ -424,7 +441,7 @@ function render() {
   if (m.jugada !== visto) { visto = m.jugada; inicio = Date.now(); }
   if (m.mano !== manoPrevia) { manoPrevia = m.mano; previa = ''; }
   if (previa == 'igualar' && m.apuesta > tope) previa = ''; // si subieron, no igualar a ciegas
-  $('codigoMesa').textContent = codigo;
+  $('codigoMesa').textContent = `${codigo} · ${sentadosDe(m)}/${MAXIMO}`;
   $('bote').textContent = m.bote;
   const quien = m.decide && m.jugadores.find(j => j.uid == m.decide)?.nombre;
   $('mensaje').textContent = m.decide ? `⏳ ${quien} está decidiendo si mostrará sus cartas…` : fin && !e.listo ? 'Mostrando cartas…' : m.mensaje || '';
@@ -434,12 +451,13 @@ function render() {
   $('comunes').innerHTML = m.comunitarias.slice(0, e.comunes).map(c => carta(c)).join('');
 
   // Asientos en óvalo: yo siempre abajo
-  const n = m.jugadores.length, yo = Math.max(0, m.jugadores.findIndex(j => j.uid == usuario.uid));
+  const sentados = m.jugadores.filter(j => !j.salio), n = sentados.length, yo = Math.max(0, sentados.findIndex(j => j.uid == usuario.uid));
   let asientos = '', apuestas = '';
   const lugar = {};
   if (m.mano !== manoFichas) { manoFichas = m.mano; previos = {}; }
-  m.jugadores.forEach((j, i) => {
-    let giro = ((i - yo + n) % n) * 360 / n;
+  sentados.forEach((j, k) => {
+    const i = m.jugadores.indexOf(j);
+    let giro = ((k - yo + n) % n) * 360 / n;
     if (giro > 180) giro -= 360;
     const ang = (90 + giro * .75) * Math.PI / 180; // deja libre arriba para la crupier
     const x = 50 + 43 * Math.cos(ang), y = 50 + 40 * Math.sin(ang);
@@ -477,6 +495,13 @@ function render() {
   $('manoActual').textContent = m.estado != 'espera' && misCartas.length ? 'Tu jugada: ' + describirMano([...misCartas, ...m.comunitarias.slice(0, e.comunes)]) : '';
   const t = m.jugadores[m.turno], miTurno = m.estado == 'mano' && t && t.uid == usuario.uid;
   const yoJ = m.jugadores.find(j => j.uid == usuario.uid);
+  if (!saliendo && perfil?.pendiente?.mesa == codigo) {
+    if (yoJ && yoJ.fichas > 0 && !yoJ.salio) { perfil.pendiente = null; guardarPerfil(); } // ya estás sentado
+    else if (!yoJ && sentadosDe(m) >= MAXIMO) {
+      saliendo = true;
+      devolverPendiente().then(() => { alert('La mesa se llenó. Te devolvimos tus fichas.'); location.reload(); });
+    }
+  }
   if (miTurno && previa && enviado !== m.jugada) { // ejecuta la jugada marcada
     const p = previa; previa = '';
     if (p == 'allin') enviar('subir', 999999);
@@ -545,6 +570,7 @@ async function cargarPerfil() {
   if (!s.exists()) anotar('inicio', perfil.monedas);
   else if (perfil.monedas > s.data().monedas) anotar('recarga', perfil.monedas - s.data().monedas);
   iniciarCuenta(contextoCuenta);
+  await devolverPendiente().catch(console.error);
   iniciarTienda({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil, alEquipar: () => {},
     anotar: (tipo, monto, detalle) => anotar('Compra en tienda', monto, { detalle }) });
   if (!$('montoMesa')) $('btnCrear').insertAdjacentHTML('beforebegin',
@@ -568,7 +594,7 @@ setInterval(() => perfil && usuario && pintarPerfil(), 60000);
 
 async function pagarEntrada(monto, tipo = 'entrada') {
   if (perfil.monedas < monto) { alert(`Necesitas ${monto} monedas. Tienes ${perfil.monedas}. Espera la próxima recarga.`); return false; }
-  perfil.monedas -= monto; perfil.enMesa = codigo; await guardarPerfil(); pintarPerfil(); anotar(tipo, -monto); return true;
+  perfil.monedas -= monto; perfil.enMesa = codigo; perfil.pendiente = { mesa: codigo, monto }; await guardarPerfil(); pintarPerfil(); anotar(tipo, -monto); return true;
 }
 
 $('btnAvatar').onclick = () => { $('selectorAvatar').hidden = !$('selectorAvatar').hidden; };
@@ -661,3 +687,16 @@ $('jugadores').onclick = ev => { // tocar el avatar de un compañero abre su per
 addEventListener('spotify-compartir', ev => {
   addDoc(collection(refMesa(), 'acciones'), { tipo: 'musica', enlace: ev.detail, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
 });
+
+async function devolverPendiente() { // pagaste una entrada y nunca llegaste a sentarte
+  const p = perfil.pendiente;
+  if (!p) return;
+  const s = await getDoc(doc(db, 'mesas', p.mesa)), yo = s.exists() && s.data().jugadores.find(j => j.uid == usuario.uid);
+  perfil.pendiente = null;
+  if (yo && yo.fichas > 0 && !yo.salio) return guardarPerfil();
+  // cancela el pedido de entrada: el anfitrión lo procesa después, en orden
+  if (s.exists()) await addDoc(collection(db, 'mesas', p.mesa, 'acciones'), { tipo: 'salir', monto: 0, uid: usuario.uid, ts: serverTimestamp() });
+  perfil.monedas += p.monto; perfil.enMesa = null;
+  await guardarPerfil(); pintarPerfil();
+  await anotar('salida', p.monto, { mesa: p.mesa });
+}
