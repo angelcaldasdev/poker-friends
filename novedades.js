@@ -35,6 +35,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>${css}
 #tienda .producto .avatar{margin:12px}
 #btnSpotify{position:fixed;left:1rem;bottom:10.5rem;z-index:25;width:42px;height:42px;padding:0;border-radius:50%;background:#1db954}
 #spotify{position:fixed;left:4.5rem;bottom:1rem;z-index:26;width:min(320px,75vw);background:#10141a;border:2px solid #1db954;border-radius:14px;padding:.6rem;display:flex;flex-direction:column;gap:.4rem}
+#spotify[hidden]{display:none}
 #spotify iframe{width:100%;border:0;border-radius:10px}
 </style>`);
 
@@ -48,11 +49,15 @@ const musicaPropia = activa => dispatchEvent(new CustomEvent('musica-propia', { 
 function poner(enlace) {
   const r = enlace.match(/open\.spotify\.com\/(?:intl-\w+\/)?(track|album|playlist)\/(\w+)/);
   if (!r) return alert('Copia el enlace desde Spotify: Compartir → Copiar enlace.');
+  dispatchEvent(new CustomEvent('reproductor-activo', { detail: 'spotify' })); // apaga YouTube
   cargarReproductor(r[1], r[2]);
   try { localStorage.setItem('pf-spotify', enlace); } catch { /* sin almacenamiento */ }
   musicaPropia(true);
 }
-boton.onclick = () => panel.hidden = !panel.hidden;
+boton.onclick = () => {
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) dispatchEvent(new CustomEvent('panel-abierto', { detail: 'spotify' }));
+};
 cargar.onclick = () => poner(campo.value.trim());
 quitar.onclick = () => {
   visor.innerHTML = ''; control = null; avisarEscucha(false); campo.value = '';
@@ -71,6 +76,8 @@ panel.querySelector('.compartir').onclick = () => {
 };
 addEventListener('spotify-mesa', ev => {
   const { enlace, nombre } = ev.detail;
+  if (!enlace.includes('open.spotify.com')) return; // es de YouTube
+  dispatchEvent(new CustomEvent('panel-abierto', { detail: 'spotify' }));
   campo.value = enlace; poner(enlace); panel.hidden = false;
   panel.querySelector('.deQuien').textContent = `🎶 ${nombre} puso música para la mesa. Pulsa ▶ para escucharla.`;
 });
@@ -95,7 +102,7 @@ function cargarReproductor(tipo, id) {
 }
 function crear() {
   const hueco = visor.firstElementChild;
-  if (!hueco) return;
+  if (!hueco || !pendiente) return;
   api.createController(hueco, { uri: `spotify:${pendiente.tipo}:${pendiente.id}`, height: pendiente.alto, width: '100%' }, c => {
     control = c;
     c.addListener('playback_update', e => { if (c === control) avisarEscucha(!e.data.isPaused); });
@@ -104,3 +111,10 @@ function crear() {
 addEventListener('spotify-oyentes', ev => {
   panel.querySelector('.oyentes').textContent = ev.detail ? '🎧 Escuchando: ' + ev.detail : '';
 });
+
+// ---------- Convivencia con el reproductor de YouTube ----------
+addEventListener('reproductor-activo', ev => {
+  if (ev.detail === 'spotify') return;
+  visor.innerHTML = ''; control = null; pendiente = null; avisarEscucha(false);
+});
+addEventListener('panel-abierto', ev => { if (ev.detail !== 'spotify') panel.hidden = true; });
