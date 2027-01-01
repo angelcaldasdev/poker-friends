@@ -14,6 +14,7 @@ import "./mejoras.js"; // suspenso, reparto automático y victoria
 import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebidas
 import "./temas.js"; // colecciones de héroes y piratas
 import "./novedades.js"; // marcos, dorsos y Spotify
+import "./youtube.js"; // reproductor de YouTube
 import { resumen, verPerfil } from "./perfil.js"; // perfil de compañeros
 import { imagenMascota, iniciarMascotas } from "./mascotas.js"; // gatos y crupier Aby
 import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
