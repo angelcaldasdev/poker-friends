@@ -15,6 +15,7 @@ import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebid
 import "./temas.js"; // colecciones de héroes y piratas
 import "./novedades.js"; // marcos, dorsos y Spotify
 import { resumen, verPerfil } from "./perfil.js"; // perfil de compañeros
+import { imagenMascota, iniciarMascotas } from "./mascotas.js"; // gatos y crupier Aby
 import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
 
 const app = initializeApp({
@@ -54,8 +55,8 @@ $('btnSalir').onclick = async () => { // al salir, tus fichas vuelven a tu bolsa
     return location.reload();
   }
   if (!yo) return location.reload();
-  const fichas = Math.max(0, yo.fichas), mano = m.mano; // se guardan ANTES de salir
-  const enJuego = m.estado == 'mano' && yo.total > 0, neto = fichas - (yo.inicio ?? fichas);
+  const fichas = Math.max(0, yo.fichas) + (yo.extra || 0) + (enCamino && yo.rid !== enCamino.rid ? enCamino.monto : 0), mano = m.mano; // se guardan ANTES de salir
+  const enJuego = m.estado == 'mano' && yo.total > 0, neto = yo.fichas - (yo.inicio ?? yo.fichas);
   const aviso = esHost && m.estado == 'mano' ? '\nOjo: eres el crupier y la mano quedará detenida.' : '';
   if (!confirm(`Al salir recuperas ${fichas} monedas. ¿Salir de la mesa?${aviso}`)) return;
   saliendo = true;
@@ -280,7 +281,7 @@ async function procesar(d) {
     } else if (a.tipo == 'propina') {
       const quien = m.jugadores.find(j => j.uid == a.uid)?.nombre || 'Un jugador';
       m.regalo = { n: Date.now(), de: a.uid, para: 'crupier', emoji: '💵' };
-      m.mensaje = `💛 La crupier agradece ${+a.monto} de propina a ${quien}`;
+      m.mensaje = `💛 Aby agradece ${+a.monto} de propina a ${quien}`;
       await publicar();
     } else if (a.tipo == 'ficha') { // estadísticas al día
       const j = m.jugadores.find(x => x.uid == a.uid);
@@ -288,10 +289,20 @@ async function procesar(d) {
     } else if (a.tipo == 'musica') { // canción compartida con toda la mesa
       m.musica = { n: Date.now(), enlace: a.enlace, nombre: m.jugadores.find(j => j.uid == a.uid)?.nombre || 'Un jugador' };
       await publicar();
+    } else if (a.tipo == 'recarga') { // entre manos se suma; si hay una en curso, entra en la siguiente
+      const j = m.jugadores.find(x => x.uid == a.uid);
+      if (j && !j.salio) {
+        if (m.estado == 'espera') j.fichas += entradaDe(m); else j.extra = (j.extra || 0) + entradaDe(m);
+        j.rid = a.rid;
+        await publicar();
+      }
+    } else if (a.tipo == 'escucha') {
+      const j = m.jugadores.find(x => x.uid == a.uid);
+      if (j && !j.salio) { j.escucha = !!a.on; await publicar(); }
     } else if (a.tipo == 'salir') { // el jugador se va: se retira y queda en 0
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j && m.estado == 'mano' && m.jugadores[m.turno] == j) await jugar({ uid: a.uid, tipo: 'retirarse' });
-      if (j) { j.doblado = true; j.fichas = 0; j.salio = true; }
+      if (j) { j.doblado = true; j.fichas = 0; j.extra = 0; j.escucha = false; j.salio = true; }
       if (a.uid == m.anfitrion) m.cerrada = true;
       if (m.estado == 'mano' && m.jugadores.filter(x => !x.doblado).length == 1) showdown();
       await publicar();
@@ -303,6 +314,7 @@ async function procesar(d) {
 }
 
 async function iniciarMano() {
+  m.jugadores.forEach(j => { j.fichas += j.extra || 0; j.extra = 0; }); // recargas pedidas durante la mano
   m.boton = m.jugadores.slice(0, m.boton + 1).filter(j => !j.salio).length - 1;
   m.jugadores = m.jugadores.filter(j => !j.salio); // los que se fueron dejan la mesa
   if (m.jugadores.filter(j => j.fichas > 0).length < 2) return alert('Se necesitan al menos 2 jugadores con fichas.');
@@ -472,7 +484,7 @@ function render() {
     asientos += `<div data-uid="${esc(j.uid)}" class="asiento ${gano ? 'ganador' : ''} ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
       <div class="cartasAsiento">${cartasAsiento}</div>
       <div class="avatar ${j.marco ? 'marco-' + esc(j.marco) : ''}" style="background:${colorDe(j.nombre)}">${avatarHtml(j.avatar, j.foto, j.nombre)}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
-      <div class="placa"><span>${esc(j.nombre)}</span><strong>${fin && !e.listo ? j.antes ?? j.fichas : j.fichas}</strong></div>${barra}${etiqueta}${j.mascota ? '<img class="mascota" src="misha.svg" alt="Misha">' : ''}</div>`;
+      <div class="placa"><span>${esc(j.nombre)}</span><strong>${fin && !e.listo ? j.antes ?? j.fichas : j.fichas}${j.extra ? ` +${j.extra}` : ''}</strong></div>${j.escucha ? '<span class="oyente" title="Escuchando música">🎧</span>' : ''}${barra}${etiqueta}${j.mascota ? '<img class="mascota" src="${imagenMascota(j.mascota)}" alt="">' : ''}</div>`;
     if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
   });
   $('jugadores').innerHTML = asientos + apuestas;
@@ -495,6 +507,11 @@ function render() {
   $('manoActual').textContent = m.estado != 'espera' && misCartas.length ? 'Tu jugada: ' + describirMano([...misCartas, ...m.comunitarias.slice(0, e.comunes)]) : '';
   const t = m.jugadores[m.turno], miTurno = m.estado == 'mano' && t && t.uid == usuario.uid;
   const yoJ = m.jugadores.find(j => j.uid == usuario.uid);
+  if (enCamino && yoJ?.rid === enCamino.rid) enCamino = null;
+  botonFichas.hidden = !(yoJ && yoJ.fichas > 0);
+  botonFichas.disabled = !!enCamino;
+  botonFichas.textContent = `➕ ${entradaDe(m)} fichas`;
+  dispatchEvent(new CustomEvent('spotify-oyentes', { detail: m.jugadores.filter(j => j.escucha && !j.salio).map(j => j.nombre).join(', ') }));
   if (!saliendo && perfil?.pendiente?.mesa == codigo) {
     if (yoJ && yoJ.fichas > 0 && !yoJ.salio) { perfil.pendiente = null; guardarPerfil(); } // ya estás sentado
     else if (!yoJ && sentadosDe(m) >= MAXIMO) {
@@ -519,6 +536,7 @@ function render() {
   }
   // Recarga en la misma mesa y registro de cada mano en tu historial
   $('btnRecomprar').hidden = !(yoJ && yoJ.fichas <= 0 && ((m.estado != 'mano' && (!fin || e.listo)) || yoJ.doblado));
+  if (yoJ?.extra) $('btnRecomprar').hidden = true;
   $('btnRecomprar').textContent = `Recargar ${entradaDe(m)} fichas`;
   if (!saliendo && fin && e.listo && yoJ && yoJ.total > 0 && perfil && perfil.ultimaMano !== codigo + ':' + m.mano) {
     const neto = yoJ.fichas - (yoJ.inicio ?? yoJ.fichas);
@@ -529,7 +547,7 @@ function render() {
     guardarPerfil(); anotar('mano', neto, { mano: m.mano, saldo: yoJ.fichas });
     addDoc(collection(refMesa(), 'acciones'), { tipo: 'ficha', uid: usuario.uid, ficha: resumen(perfil), ts: serverTimestamp() }).catch(console.error);
   }
-  $('btnIniciar').hidden = !(esHost && m.estado != 'mano' && (!fin || e.listo) && m.jugadores.filter(j => j.fichas > 0).length > 1);
+  $('btnIniciar').hidden = !(esHost && m.estado != 'mano' && (!fin || e.listo) && m.jugadores.filter(j => j.fichas + (j.extra || 0) > 0).length > 1);
 }
 
 // ---------- Otros botones ----------
@@ -571,6 +589,7 @@ async function cargarPerfil() {
   else if (perfil.monedas > s.data().monedas) anotar('recarga', perfil.monedas - s.data().monedas);
   iniciarCuenta(contextoCuenta);
   await devolverPendiente().catch(console.error);
+  iniciarMascotas({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil, anotar: monto => anotar('Compra en tienda', monto) });
   iniciarTienda({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil, alEquipar: () => {},
     anotar: (tipo, monto, detalle) => anotar('Compra en tienda', monto, { detalle }) });
   if (!$('montoMesa')) $('btnCrear').insertAdjacentHTML('beforebegin',
@@ -606,7 +625,7 @@ $('anio').textContent = new Date().getFullYear();
 
 // ---------- Cobrar una mesa, recargar en la mesa y pedir más tiempo ----------
 async function cobrarMesa(c) { // guarda en tu bolsa las fichas que dejaste en una mesa
-  const s = await getDoc(doc(db, 'mesas', c)), yo = s.exists() && s.data().jugadores.find(j => j.uid == usuario.uid), fichas = yo ? Math.max(0, yo.fichas) : 0;
+  const s = await getDoc(doc(db, 'mesas', c)), yo = s.exists() && s.data().jugadores.find(j => j.uid == usuario.uid), fichas = yo ? Math.max(0, yo.fichas) + (yo.extra || 0) : 0;
   if (fichas > 0) await addDoc(collection(db, 'mesas', c, 'acciones'), { tipo: 'salir', monto: 0, uid: usuario.uid, ts: serverTimestamp() });
   perfil.monedas += fichas; perfil.enMesa = null; await guardarPerfil(); pintarPerfil();
   if (fichas > 0) await anotar('salida', fichas, { mesa: c });
@@ -661,7 +680,7 @@ decidir.onclick = ev => {
 const botonPropina = document.createElement('button'), propinas = document.createElement('div');
 botonPropina.className = 'sec'; botonPropina.textContent = '💵 Propina';
 propinas.className = 'avisoTiempo fila'; propinas.hidden = true; propinas.style.top = '10rem';
-propinas.innerHTML = '<span>Propina a la crupier</span><input type="number" min="1" step="1" placeholder="Monto libre" aria-label="Monto de la propina"><button data-n="dar">Dar</button><button class="sec" data-n="cerrar">Cerrar</button>';
+propinas.innerHTML = '<span>Propina a Aby</span><input type="number" min="1" step="1" placeholder="Monto libre" aria-label="Monto de la propina"><button data-n="dar">Dar</button><button class="sec" data-n="cerrar">Cerrar</button>';
 $('btnInvitar').before(botonPropina);
 $('mesa').append(propinas);
 botonPropina.onclick = () => propinas.hidden = !propinas.hidden;
@@ -674,7 +693,7 @@ propinas.onclick = async ev => {
   if (perfil.monedas < monto) return alert(`Solo tienes ${perfil.monedas} monedas.`);
   propinas.hidden = true; caja.value = '';
   perfil.monedas -= monto; await guardarPerfil(); pintarPerfil();
-  anotar('Propina a la crupier', -monto);
+  anotar('Propina a Aby', -monto);
   await addDoc(collection(refMesa(), 'acciones'), { tipo: 'propina', monto, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
 };
 
@@ -700,3 +719,21 @@ async function devolverPendiente() { // pagaste una entrada y nunca llegaste a s
   await guardarPerfil(); pintarPerfil();
   await anotar('salida', p.monto, { mesa: p.mesa });
 }
+
+var enCamino = null; // recarga pagada que el crupier aún no procesa
+const botonFichas = document.createElement('button');
+botonFichas.className = 'sec'; botonFichas.hidden = true;
+$('btnInvitar').before(botonFichas);
+botonFichas.onclick = async () => {
+  const monto = entradaDe(m);
+  if (m.cerrada) return alert('El creador salió: en esta mesa ya no se puede recargar.');
+  if (perfil.monedas < monto) return alert(`Necesitas ${monto} monedas. Tienes ${perfil.monedas}.`);
+  if (!confirm(`¿Sumar ${monto} fichas a la mesa?`)) return;
+  enCamino = { rid: Date.now(), monto }; botonFichas.disabled = true;
+  perfil.monedas -= monto; await guardarPerfil(); pintarPerfil(); anotar('recompra', -monto);
+  await addDoc(collection(refMesa(), 'acciones'), { tipo: 'recarga', rid: enCamino.rid, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
+};
+addEventListener('spotify-estado', ev => { // avisa a la mesa quién está escuchando
+  if (!codigo || $('mesa').hidden) return;
+  addDoc(collection(refMesa(), 'acciones'), { tipo: 'escucha', on: ev.detail, uid: usuario.uid, ts: serverTimestamp() }).catch(console.error);
+});
