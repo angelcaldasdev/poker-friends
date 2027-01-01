@@ -589,13 +589,13 @@ async function cargarPerfil() {
   else if (perfil.monedas > s.data().monedas) anotar('recarga', perfil.monedas - s.data().monedas);
   iniciarCuenta(contextoCuenta);
   await devolverPendiente().catch(console.error);
-  iniciarMascotas({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil, anotar: monto => anotar('Compra en tienda', monto) });
   iniciarTienda({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil, alEquipar: () => {},
     anotar: (tipo, monto, detalle) => anotar('Compra en tienda', monto, { detalle }) });
   if (!$('montoMesa')) $('btnCrear').insertAdjacentHTML('beforebegin',
     `<label class="fila">Fichas de entrada <input id="montoMesa" type="number" min="${MINIMO}" value="${MINIMO}"></label>`);
   iniciarExtras({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil,
     anotar: monto => anotar('Compra en tienda', monto) });
+  iniciarMascotas({ obtenerPerfil: () => perfil, guardar: guardarPerfil, pintar: pintarPerfil, anotar: monto => anotar('Compra en tienda', monto) });
   $('selectorAvatar').innerHTML = (usuario.photoURL ? ['foto'] : []).concat(AVATARES)
     .map(a => `<button class="op" data-a="${a}" title="Elegir avatar">${avatarHtml(a, usuario.photoURL, nombreDe(usuario))}</button>`).join('');
   pintarPerfil();
