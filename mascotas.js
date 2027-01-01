@@ -13,22 +13,22 @@ const gato = ([claro, oscuro, pecho, raya, iris, bigote], ancho = 27) => svg(cla
 ${bigotes(bigote)}${patas(pecho, oscuro)}<path d="M40 77q20 10 40 0" stroke="#c0392b" stroke-width="5" fill="none"/><circle cx="60" cy="85" r="5" fill="#f2c83b" stroke="#9a6a10"/>`);
 
 const GATOS = {
-  brasa: ['Charmander, gato naranja', 4000, gato(['#ffb347', '#e0781a', '#ffe6bd', '#a84f0c', '#5c8f22', '#7a3a08'], 34)],
-  coco: ['Coco, cocodrilo', 3000, svg('#6fcf72', '#2f7a38',
+  brasa: ['Charmander', 4000, gato(['#ffb347', '#e0781a', '#ffe6bd', '#a84f0c', '#5c8f22', '#7a3a08'], 34)],
+  coco: ['Coco', 3000, svg('#6fcf72', '#2f7a38',
     `<path d="M80 108q36 10 34-30-6 22-30 14z" fill="url(#p)"/><path d="M92 99l3-11 6 8zM104 92l4-10 4 10z" fill="#2f7a38"/>
 <ellipse cx="60" cy="94" rx="28" ry="26" fill="url(#p)"/><ellipse cx="60" cy="99" rx="17" ry="19" fill="#e4f2a8"/><path d="M47 92h26M45 100h30M48 108h24" stroke="#b9cf6a" stroke-width="1.5"/>
 <circle cx="42" cy="32" r="16" fill="url(#p)"/><circle cx="78" cy="32" r="16" fill="url(#p)"/><rect x="18" y="38" width="84" height="40" rx="20" fill="url(#p)"/>${ojos('#e8b341', 31)}
 <g fill="#1f5224"><circle cx="50" cy="53" r="2.5"/><circle cx="70" cy="53" r="2.5"/><circle cx="27" cy="52" r="2"/><circle cx="93" cy="52" r="2"/></g>
 <path d="M26 63q34 18 68 0" fill="none" stroke="#1f5224" stroke-width="3" stroke-linecap="round"/><path d="M34 67l4 7 4-4zM52 72l4 7 4-7zM78 70l4 4 4-7z" fill="#fff"/>
 ${patas('#6fcf72', '#1f5224')}`)],
-  toby: ['Toby, perrito', 2800, svg('#eab272', '#bd7d3c',
+  toby: ['Toby', 2800, svg('#eab272', '#bd7d3c',
     `<path d="M82 106q30-6 24-32-10-4-10 6 4 18-18 17z" fill="url(#p)"/><ellipse cx="60" cy="93" rx="28" ry="27" fill="url(#p)"/><ellipse cx="60" cy="99" rx="16" ry="20" fill="#fdeed5"/>
 <circle cx="60" cy="47" r="33" fill="url(#p)"/><path d="M34 20Q6 20 12 66q16 8 24-26zM86 20q28 0 22 46-16 8-24-26z" fill="#8a5226"/><ellipse cx="60" cy="65" rx="21" ry="15" fill="#fdeed5"/>
 ${ojos('#6b3d1c', 44)}<ellipse cx="60" cy="58" rx="8" ry="5.5" fill="#241309"/><circle cx="58" cy="56" r="1.8" fill="#fff"/><path d="M53 70q7 20 14 0z" fill="#ec6b78"/><path d="M48 66q6 7 12 0 6 7 12 0" fill="none" stroke="#5a2d12" stroke-width="1.8"/>
 <g fill="#a8713c"><circle cx="44" cy="64" r="1.3"/><circle cx="41" cy="69" r="1.3"/><circle cx="76" cy="64" r="1.3"/><circle cx="79" cy="69" r="1.3"/></g>
 ${patas('#fdeed5', '#bd7d3c')}<path d="M39 77q21 11 42 0" stroke="#1679b8" stroke-width="6" fill="none"/><circle cx="60" cy="87" r="6" fill="#f2c83b" stroke="#9a6a10"/>`)],
-  sombra: ['Sombra, gata negra', 3000, gato(['#4a4a56', '#17171d', '#6b6b78', '#6b6b78', '#f2c83b', '#e8e8f0'])],
-  nube: ['Nube, gatita blanca', 2500, gato(['#ffffff', '#d9d5cc', '#fffaf0', '#c9c4b8', '#2d8fd0', '#8d887c'])]
+  sombra: ['Sombra', 3000, gato(['#4a4a56', '#17171d', '#6b6b78', '#6b6b78', '#f2c83b', '#e8e8f0'])],
+  nube: ['Nube', 2500, gato(['#ffffff', '#d9d5cc', '#fffaf0', '#c9c4b8', '#2d8fd0', '#8d887c'])]
 };
 
 export const imagenMascota = id => GATOS[id] ? 'data:image/svg+xml,' + encodeURIComponent(GATOS[id][2]) : 'misha.svg';
