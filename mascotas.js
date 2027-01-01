@@ -1,20 +1,45 @@
 // ===== Mascotas acompañantes de la tienda y nombre de la crupier =====
-// id: [nombre, precio, pelaje, manchas, ojos]
-const GATOS = {
-  brasa: ['Charmander', 4000, '<path d="M72 100q28 2 20-28" fill="none" stroke="#e8851f" stroke-width="12" stroke-linecap="round"/><ellipse cx="50" cy="82" rx="33" ry="27" fill="#f39a2d"/><ellipse cx="50" cy="90" rx="19" ry="17" fill="#ffe2b0"/><path d="M19 40L17 10l22 13h22l22-13-2 30q6 28-31 28T19 40z" fill="#f39a2d"/><path d="M41 24l3 11M50 23v13M59 24l-3 11M20 74l11 3M19 86l12 1M80 74l-11 3M81 86l-12 1" stroke="#a84f0c" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="55" rx="17" ry="10" fill="#ffe2b0"/><g fill="#4b7a1f"><circle cx="38" cy="43" r="6"/><circle cx="62" cy="43" r="6"/></g><g fill="#111"><circle cx="38" cy="43" r="3"/><circle cx="62" cy="43" r="3"/></g><path d="M46 50h8l-4 5zM50 55q-4 6-8 2M50 55q4 6 8 2" fill="#d9726b" stroke="#6b3408" stroke-width="1.5"/>'],
-  coco: ['Coco', 3000, '<path d="M66 96q30 10 30-20-8 12-26 6z" fill="#3f8f45"/><ellipse cx="46" cy="82" rx="27" ry="25" fill="#4aa552"/><ellipse cx="46" cy="87" rx="15" ry="18" fill="#d8eb9a"/><g fill="#4aa552"><circle cx="30" cy="22" r="13"/><circle cx="62" cy="22" r="13"/><rect x="14" y="26" width="64" height="38" rx="19"/></g><g fill="#fff"><circle cx="30" cy="21" r="8"/><circle cx="62" cy="21" r="8"/></g><g fill="#111"><circle cx="31" cy="22" r="4"/><circle cx="61" cy="22" r="4"/><circle cx="38" cy="38" r="2"/><circle cx="54" cy="38" r="2"/></g><path d="M20 48q26 14 52 0" fill="none" stroke="#1f5224" stroke-width="3"/><path d="M28 52l4 7 4-5M56 54l4 5 4-7" fill="#fff"/>'],
-  toby: ['Toby', 2800, '<path d="M72 92q22-4 16-26" fill="none" stroke="#b9773a" stroke-width="9" stroke-linecap="round"/><ellipse cx="50" cy="82" rx="26" ry="26" fill="#d99a58"/><ellipse cx="50" cy="88" rx="14" ry="18" fill="#fbe8cd"/><circle cx="50" cy="40" r="29" fill="#d99a58"/><path d="M28 18Q4 20 10 54q12 6 20-20zM72 18q24 2 18 36-12 6-20-20z" fill="#8a5226"/><ellipse cx="50" cy="52" rx="16" ry="12" fill="#fbe8cd"/><g fill="#2a1a10"><circle cx="39" cy="36" r="5"/><circle cx="61" cy="36" r="5"/><ellipse cx="50" cy="47" rx="6" ry="4"/></g><path d="M45 57q5 12 10 0z" fill="#e0606b"/>'],
-  sombra: ['Sombra', 3000, '#2b2b33', '#55555f', '#f2c83b'],
-  nube: ['Nube', 2500, '#f4f1ea', '#b9b6ae', '#2d7fb8']
-};
-const dibujo = ([, , pelo, mancha, ojo]) => pelo[0] == '<'
-  ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110">${pelo}</svg>` : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><path d="M68 98q28 4 22-26" fill="none" stroke="${mancha}" stroke-width="10" stroke-linecap="round"/><ellipse cx="50" cy="80" rx="25" ry="27" fill="${pelo}"/><path d="M24 38L20 6l22 16h16L80 6l-4 32q4 26-26 26T24 38z" fill="${pelo}"/><path d="M42 22l4 14M50 21v15M58 22l-4 14" stroke="${mancha}" stroke-width="4" stroke-linecap="round"/><g fill="${ojo}"><circle cx="39" cy="42" r="6"/><circle cx="61" cy="42" r="6"/></g><path d="M39 38v8M61 38v8" stroke="#111" stroke-width="3"/><path d="M46 51h8l-4 5z" fill="#d9726b"/></svg>`;
+// Dibujos propios en SVG. id: [nombre, precio, dibujo]
+const svg = (claro, oscuro, cuerpo) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 130"><defs><linearGradient id="p" x2="1" y2="1"><stop stop-color="${claro}"/><stop offset="1" stop-color="${oscuro}"/></linearGradient></defs><ellipse cx="60" cy="124" rx="40" ry="5" fill="#0005"/>${cuerpo}</svg>`;
+const ojos = (iris, y = 48) => [45, 75].map(x => `<circle cx="${x}" cy="${y}" r="9" fill="#fff"/><circle cx="${x}" cy="${y}" r="7" fill="${iris}"/><ellipse cx="${x}" cy="${y}" rx="3.2" ry="5.5" fill="#111"/><circle cx="${x + 2.5}" cy="${y - 3}" r="2.3" fill="#fff"/>`).join('');
+const patas = (color, borde) => [46, 74].map(x => `<ellipse cx="${x}" cy="118" rx="12" ry="8" fill="${color}" stroke="${borde}"/><path d="M${x - 4} 119v6M${x + 4} 119v6" stroke="${borde}" stroke-width="1.5"/>`).join('');
+const bigotes = color => `<path d="M40 60L12 54M40 64H11M41 68L15 75M80 60l28-6M80 64h29M79 68l26 7" stroke="${color}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+const gato = ([claro, oscuro, pecho, raya, iris, bigote], ancho = 27) => svg(claro, oscuro,
+  `<path d="M80 112q34 4 30-26-3-10-11-5 8 18-19 17z" fill="url(#p)" stroke="${oscuro}"/>
+<ellipse cx="60" cy="93" rx="${ancho}" ry="27" fill="url(#p)"/><ellipse cx="60" cy="98" rx="${ancho - 12}" ry="19" fill="${pecho}"/>
+<path d="M27 44L24 8l27 17h18L96 8l-3 36q8 35-33 35T27 44z" fill="url(#p)"/><path d="M29 16l4 19 13-9zM91 16l-4 19-13-9z" fill="#f4a9a0"/>
+<path d="M49 27l4 12M60 25v14M71 27l-4 12M30 56l12 3M90 56l-12 3M${60 - ancho + 3} 90l12 4M${60 + ancho - 3} 90l-12 4" stroke="${raya}" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="60" cy="65" rx="18" ry="11" fill="${pecho}"/>${ojos(iris)}<path d="M55 59h10l-5 6z" fill="#e0707a"/><path d="M60 65q-4 7-10 2M60 65q4 7 10 2" fill="none" stroke="#5a2d22" stroke-width="1.5"/>
+${bigotes(bigote)}${patas(pecho, oscuro)}<path d="M40 77q20 10 40 0" stroke="#c0392b" stroke-width="5" fill="none"/><circle cx="60" cy="85" r="5" fill="#f2c83b" stroke="#9a6a10"/>`);
 
-export const imagenMascota = id => GATOS[id] ? 'data:image/svg+xml,' + encodeURIComponent(dibujo(GATOS[id])) : 'misha.svg';
+const GATOS = {
+  brasa: ['Charmander, gato naranja', 4000, gato(['#ffb347', '#e0781a', '#ffe6bd', '#a84f0c', '#5c8f22', '#7a3a08'], 34)],
+  coco: ['Coco, cocodrilo', 3000, svg('#6fcf72', '#2f7a38',
+    `<path d="M80 108q36 10 34-30-6 22-30 14z" fill="url(#p)"/><path d="M92 99l3-11 6 8zM104 92l4-10 4 10z" fill="#2f7a38"/>
+<ellipse cx="60" cy="94" rx="28" ry="26" fill="url(#p)"/><ellipse cx="60" cy="99" rx="17" ry="19" fill="#e4f2a8"/><path d="M47 92h26M45 100h30M48 108h24" stroke="#b9cf6a" stroke-width="1.5"/>
+<circle cx="42" cy="32" r="16" fill="url(#p)"/><circle cx="78" cy="32" r="16" fill="url(#p)"/><rect x="18" y="38" width="84" height="40" rx="20" fill="url(#p)"/>${ojos('#e8b341', 31)}
+<g fill="#1f5224"><circle cx="50" cy="53" r="2.5"/><circle cx="70" cy="53" r="2.5"/><circle cx="27" cy="52" r="2"/><circle cx="93" cy="52" r="2"/></g>
+<path d="M26 63q34 18 68 0" fill="none" stroke="#1f5224" stroke-width="3" stroke-linecap="round"/><path d="M34 67l4 7 4-4zM52 72l4 7 4-7zM78 70l4 4 4-7z" fill="#fff"/>
+${patas('#6fcf72', '#1f5224')}`)],
+  toby: ['Toby, perrito', 2800, svg('#eab272', '#bd7d3c',
+    `<path d="M82 106q30-6 24-32-10-4-10 6 4 18-18 17z" fill="url(#p)"/><ellipse cx="60" cy="93" rx="28" ry="27" fill="url(#p)"/><ellipse cx="60" cy="99" rx="16" ry="20" fill="#fdeed5"/>
+<circle cx="60" cy="47" r="33" fill="url(#p)"/><path d="M34 20Q6 20 12 66q16 8 24-26zM86 20q28 0 22 46-16 8-24-26z" fill="#8a5226"/><ellipse cx="60" cy="65" rx="21" ry="15" fill="#fdeed5"/>
+${ojos('#6b3d1c', 44)}<ellipse cx="60" cy="58" rx="8" ry="5.5" fill="#241309"/><circle cx="58" cy="56" r="1.8" fill="#fff"/><path d="M53 70q7 20 14 0z" fill="#ec6b78"/><path d="M48 66q6 7 12 0 6 7 12 0" fill="none" stroke="#5a2d12" stroke-width="1.8"/>
+<g fill="#a8713c"><circle cx="44" cy="64" r="1.3"/><circle cx="41" cy="69" r="1.3"/><circle cx="76" cy="64" r="1.3"/><circle cx="79" cy="69" r="1.3"/></g>
+${patas('#fdeed5', '#bd7d3c')}<path d="M39 77q21 11 42 0" stroke="#1679b8" stroke-width="6" fill="none"/><circle cx="60" cy="87" r="6" fill="#f2c83b" stroke="#9a6a10"/>`)],
+  sombra: ['Sombra, gata negra', 3000, gato(['#4a4a56', '#17171d', '#6b6b78', '#6b6b78', '#f2c83b', '#e8e8f0'])],
+  nube: ['Nube, gatita blanca', 2500, gato(['#ffffff', '#d9d5cc', '#fffaf0', '#c9c4b8', '#2d8fd0', '#8d887c'])]
+};
+
+export const imagenMascota = id => GATOS[id] ? 'data:image/svg+xml,' + encodeURIComponent(GATOS[id][2]) : 'misha.svg';
 export const nombreMascota = id => GATOS[id]?.[0] || 'Misha dorada';
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-#tienda .mascotas img{width:70px}
+#tienda .rejilla.mascotas{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+#tienda .mascotas img{width:120px}
+#tienda .mascotas b{font-size:.9rem}
+.mesaWrap .mascota{width:58px;top:38px}
+@media(max-width:640px){.mesaWrap .mascota{width:40px;top:32px}}
 .nombreCrupier{position:absolute;left:50%;top:21%;transform:translateX(-50%);z-index:3;background:#0b0e13;color:var(--oro);border:1px solid var(--oro);border-radius:99px;padding:0 .8rem;font:800 .85rem Fraunces,serif}
 .oyente{position:absolute;left:12px;top:46px;font-size:1.1rem;z-index:4}
 </style>`);
