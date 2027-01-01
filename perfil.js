@@ -1,3 +1,4 @@
+import { nombreMascota } from "./mascotas.js";
 // ===== Perfil de un compañero de mesa: estadísticas, forma de juego y compras =====
 import { MARCOS, DORSOS } from "./tienda.js";
 
@@ -15,7 +16,7 @@ export function resumen(perfil) {
 
 const nombreItem = clave => {
   const [tipo, id] = clave.split(':');
-  if (tipo == 'mascota') return 'Misha dorada';
+  if (tipo == 'mascota') return nombreMascota(id);
   return (tipo == 'marco' ? MARCOS : DORSOS).find(x => x.id == id)?.nombre || id;
 };
 

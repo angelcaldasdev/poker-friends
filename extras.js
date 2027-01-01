@@ -51,7 +51,7 @@ export function iniciarExtras(ctx) {
     tarjeta.className = 'mishaCard';
     tarjeta.innerHTML = `<img src="misha.svg" alt="Misha dorada"><div><h4>Misha, buena fortuna poker</h4>
       <small>Tu gatita dorada te acompaña en la mesa (adorno).</small></div>
-      <button>${perfil.mascota ? 'Quitar ✔' : tengo ? 'Llevar a la mesa' : 'Comprar · ' + PRECIO_MISHA}</button>`;
+      <button>${perfil.mascota == 'misha' ? 'Quitar ✔' : tengo ? 'Llevar a la mesa' : 'Comprar · ' + PRECIO_MISHA}</button>`;
     tarjeta.querySelector('button').onclick = async () => {
       if (!tengo) {
         if (perfil.monedas < PRECIO_MISHA) return alert(`Te faltan ${PRECIO_MISHA - perfil.monedas} monedas.`);
@@ -60,9 +60,9 @@ export function iniciarExtras(ctx) {
         perfil.inventario = [...(perfil.inventario || []), 'mascota:misha'];
         perfil.mascota = 'misha';
         ctx.anotar(-PRECIO_MISHA);
-      } else perfil.mascota = perfil.mascota ? '' : 'misha';
+      } else perfil.mascota = perfil.mascota == 'misha' ? '' : 'misha';
       await ctx.guardar(); ctx.pintar();
-      tarjeta.remove(); // el observador la vuelve a dibujar
+      contenido.querySelector('.mascotas')?.remove(); tarjeta.remove(); // el observador la vuelve a dibujar
     };
     contenido.prepend(tarjeta);
   }
