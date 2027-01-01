@@ -35,27 +35,27 @@ document.head.insertAdjacentHTML('beforeend', `<style>${css}
 #tienda .producto .avatar{margin:12px}
 #btnSpotify{position:fixed;left:1rem;bottom:10.5rem;z-index:25;width:42px;height:42px;padding:0;border-radius:50%;background:#1db954}
 #spotify{position:fixed;left:4.5rem;bottom:1rem;z-index:26;width:min(320px,75vw);background:#10141a;border:2px solid #1db954;border-radius:14px;padding:.6rem;display:flex;flex-direction:column;gap:.4rem}
-#spotify iframe{width:100%;height:152px;border:0;border-radius:10px}
+#spotify iframe{width:100%;border:0;border-radius:10px}
 </style>`);
 
 // Cada jugador elige su propia música: pega un enlace de canción, álbum o playlist
 const boton = document.createElement('button'), panel = document.createElement('div');
 boton.id = 'btnSpotify'; boton.title = 'Spotify'; boton.textContent = '♫';
 panel.id = 'spotify'; panel.hidden = true;
-panel.innerHTML = '<input placeholder="Pega un enlace de Spotify"><button>Cargar</button><div></div><button class="compartir">📢 Compartir con la mesa</button><small class="deQuien"></small><small>¿Suena solo una muestra? En PC, <a href="https://accounts.spotify.com/login" target="_blank" rel="noopener" style="color:#1db954">inicia sesión en Spotify</a> con este navegador y vuelve a cargar.</small><button class="sec">Quitar y volver al jazz</button>';
+panel.innerHTML = '<input placeholder="Pega un enlace de Spotify"><button>Cargar</button><div></div><button class="compartir">📢 Compartir con la mesa</button><small class="deQuien"></small><small class="oyentes"></small><small>¿Suena solo una muestra? En PC, <a href="https://accounts.spotify.com/login" target="_blank" rel="noopener" style="color:#1db954">inicia sesión en Spotify</a> con este navegador y vuelve a cargar.</small><button class="sec">Quitar y volver al jazz</button>';
 const campo = panel.querySelector('input'), cargar = panel.querySelector('button'), quitar = panel.querySelector('button.sec'), visor = panel.querySelector('div');
 const musicaPropia = activa => dispatchEvent(new CustomEvent('musica-propia', { detail: activa }));
 function poner(enlace) {
   const r = enlace.match(/open\.spotify\.com\/(?:intl-\w+\/)?(track|album|playlist)\/(\w+)/);
   if (!r) return alert('Copia el enlace desde Spotify: Compartir → Copiar enlace.');
-  visor.innerHTML = `<iframe src="https://open.spotify.com/embed/${r[1]}/${r[2]}" allow="autoplay; encrypted-media"></iframe>`;
+  cargarReproductor(r[1], r[2]);
   try { localStorage.setItem('pf-spotify', enlace); } catch { /* sin almacenamiento */ }
   musicaPropia(true);
 }
 boton.onclick = () => panel.hidden = !panel.hidden;
 cargar.onclick = () => poner(campo.value.trim());
 quitar.onclick = () => {
-  visor.innerHTML = ''; campo.value = '';
+  visor.innerHTML = ''; control = null; avisarEscucha(false); campo.value = '';
   try { localStorage.removeItem('pf-spotify'); } catch { /* sin almacenamiento */ }
   musicaPropia(false);
 };
@@ -73,4 +73,34 @@ addEventListener('spotify-mesa', ev => {
   const { enlace, nombre } = ev.detail;
   campo.value = enlace; poner(enlace); panel.hidden = false;
   panel.querySelector('.deQuien').textContent = `🎶 ${nombre} puso música para la mesa. Pulsa ▶ para escucharla.`;
+});
+
+// ---------- Reproductor con aviso de quién está escuchando ----------
+var control, api, pendiente, sonando = false; // var: poner() puede usarlas desde antes
+function avisarEscucha(activo) {
+  if (activo === sonando) return;
+  sonando = activo;
+  dispatchEvent(new CustomEvent('spotify-estado', { detail: activo }));
+}
+function cargarReproductor(tipo, id) {
+  const alto = tipo == 'track' ? 152 : 352; // en playlist o álbum se elige la canción ahí mismo
+  visor.innerHTML = '<div></div>'; control = null; avisarEscucha(false);
+  pendiente = { tipo, id, alto };
+  if (api) return crear();
+  if (document.getElementById('apiSpotify')) return;
+  window.onSpotifyIframeApiReady = a => { api = a; crear(); };
+  const s = document.createElement('script');
+  s.id = 'apiSpotify'; s.src = 'https://open.spotify.com/embed/iframe-api/v1';
+  document.body.append(s);
+}
+function crear() {
+  const hueco = visor.firstElementChild;
+  if (!hueco) return;
+  api.createController(hueco, { uri: `spotify:${pendiente.tipo}:${pendiente.id}`, height: pendiente.alto, width: '100%' }, c => {
+    control = c;
+    c.addListener('playback_update', e => { if (c === control) avisarEscucha(!e.data.isPaused); });
+  });
+}
+addEventListener('spotify-oyentes', ev => {
+  panel.querySelector('.oyentes').textContent = ev.detail ? '🎧 Escuchando: ' + ev.detail : '';
 });
