@@ -3,7 +3,7 @@
 // Los demás jugadores solo envían "acciones" que el anfitrión procesa.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import { celebrar, limpiarVictoria } from "./efectos.js"; // sonidos y celebración
 import { abrirChat } from "./chat.js"; // chat de texto y notas de voz
@@ -15,7 +15,7 @@ import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebid
 import "./temas.js"; // colecciones de héroes y piratas
 import "./novedades.js"; // marcos, dorsos y Spotify
 import "./youtube.js"; // reproductor de YouTube
-import { resumen, verPerfil } from "./perfil.js"; // perfil de compañeros
+import { resumen, verPerfil, avisarVisita } from "./perfil.js"; // perfil de compañeros
 import { imagenMascota, iniciarMascotas } from "./mascotas.js"; // gatos y crupier Aby
 import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
 
@@ -287,6 +287,9 @@ async function procesar(d) {
     } else if (a.tipo == 'ficha') { // estadísticas al día
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j) { j.ficha = a.ficha; await publicar(); }
+    } else if (a.tipo == 'visita') { // alguien miró el perfil de un compañero
+      const quien = m.jugadores.find(j => j.uid == a.uid);
+      if (quien) { m.visita = { n: Date.now(), para: a.para, nombre: quien.nombre }; await publicar(); }
     } else if (a.tipo == 'musica') { // canción compartida con toda la mesa
       m.musica = { n: Date.now(), enlace: a.enlace, nombre: m.jugadores.find(j => j.uid == a.uid)?.nombre || 'Un jugador' };
       await publicar();
@@ -407,7 +410,7 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
 // ---------- Pantalla de la mesa ----------
 const colorDe = n => `hsl(${[...n].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360} 55% 40%)`; // color único por nombre
 const dorso = j => `<span class="carta dorso chica ${j.dorso ? 'd-' + esc(j.dorso) : ''}"></span>`;
-let regaloVisto, musicaVista;
+let regaloVisto, musicaVista, visitaVista;
 function mostrarRegalo(g, lugar) { // la bebida viaja de un asiento al otro
   const de = lugar[g.de], para = lugar[g.para];
   if (!de || !para) return;
@@ -494,6 +497,9 @@ function render() {
     musicaVista = m.musica.n;
     dispatchEvent(new CustomEvent('spotify-mesa', { detail: m.musica }));
   }
+  const nVisita = m.visita?.n || 0; // solo le avisa a quien fue visitado
+  if (visitaVista !== undefined && nVisita && nVisita !== visitaVista && m.visita.para === usuario.uid) avisarVisita(m.visita.nombre);
+  visitaVista = nVisita;
   const nRegalo = m.regalo?.n || 0;
   if (regaloVisto !== undefined && nRegalo && nRegalo !== regaloVisto) mostrarRegalo(m.regalo, lugar);
   regaloVisto = nRegalo;
@@ -544,6 +550,8 @@ function render() {
     perfil.ultimaMano = codigo + ':' + m.mano; perfil.neto = (perfil.neto || 0) + neto;
     perfil.stats ||= {};
     perfil.stats.manos = (perfil.stats.manos || 0) + 1;
+    perfil.stats.maxGanancia = Math.max(perfil.stats.maxGanancia || 0, neto);
+    perfil.stats.maxPerdida = Math.min(perfil.stats.maxPerdida || 0, neto);
     if (m.ganadores?.some(g => g.uid == usuario.uid)) perfil.stats.ganadas = (perfil.stats.ganadas || 0) + 1;
     guardarPerfil(); anotar('mano', neto, { mano: m.mano, saldo: yoJ.fichas });
     addDoc(collection(refMesa(), 'acciones'), { tipo: 'ficha', uid: usuario.uid, ficha: resumen(perfil), ts: serverTimestamp() }).catch(console.error);
@@ -574,6 +582,16 @@ const avatarHtml = (a, foto, nombre) => a == 'foto' && foto || (!a && foto)
   ? `<img src="${esc(foto)}" alt="" referrerpolicy="no-referrer">`
   : (a && a != 'foto' ? esc(a) : esc((nombre || '?')[0].toUpperCase()));
 
+// Una sola vez: calcula tus récords con las manos que ya estaban en tu historial
+async function completarRecords() {
+  perfil.stats ||= {};
+  if (perfil.stats.maxGanancia !== undefined) return;
+  const manos = await getDocs(query(collection(db, 'usuarios', usuario.uid, 'movimientos'), where('tipo', '==', 'mano')));
+  const resultados = manos.docs.map(d => d.data().monto);
+  perfil.stats.maxGanancia = resultados.reduce((mayor, n) => Math.max(mayor, n), 0);
+  perfil.stats.maxPerdida = resultados.reduce((menor, n) => Math.min(menor, n), 0);
+}
+
 async function cargarPerfil() {
   await esperarRegistro(); // si acabas de crear la cuenta, espera tu nombre
   const s = await getDoc(refPerfil()), ahora = Date.now();
@@ -585,6 +603,9 @@ async function cargarPerfil() {
     perfil.ultimaRecarga += periodos * CADA_MS;
   }
   if (!perfil.nombre) perfil.nombre = await reservarNombre(db, usuario.uid, (usuario.isAnonymous && sessionStorage.getItem('pf-apodo')) || nombreDe(usuario)); // nombre único
+  // Fecha en que se creó la cuenta (la guarda Firebase Authentication)
+  perfil.creado ||= Date.parse(usuario.metadata.creationTime) || ahora;
+  await completarRecords().catch(console.error);
   await guardarPerfil();
   if (!s.exists()) anotar('inicio', perfil.monedas);
   else if (perfil.monedas > s.data().monedas) anotar('recarga', perfil.monedas - s.data().monedas);
@@ -698,10 +719,19 @@ propinas.onclick = async ev => {
   await addDoc(collection(refMesa(), 'acciones'), { tipo: 'propina', monto, uid: usuario.uid, ts: serverTimestamp() }).catch(avisar);
 };
 
+const ultimaVisita = {}; // evita avisos repetidos: uno cada 30 s por jugador
+function registrarVisita(para) {
+  if (para === usuario.uid || Date.now() - (ultimaVisita[para] || 0) < 30000) return;
+  ultimaVisita[para] = Date.now();
+  addDoc(collection(refMesa(), 'acciones'), { tipo: 'visita', para, uid: usuario.uid, ts: serverTimestamp() }).catch(console.error);
+}
+
 $('jugadores').onclick = ev => { // tocar el avatar de un compañero abre su perfil
   if (!ev.target.closest('.avatar')) return;
   const j = m.jugadores.find(x => x.uid == ev.target.closest('.asiento').dataset.uid);
-  if (j) verPerfil(j);
+  if (!j) return;
+  verPerfil(j);
+  registrarVisita(j.uid);
 };
 
 addEventListener('spotify-compartir', ev => {
