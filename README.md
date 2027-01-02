@@ -58,17 +58,39 @@ Las cartas de cada jugador se guardan en un documento privado que solo puede lee
 
 ```
 poker-friends/
-├── index.html
-├── css/            # Diseño
-├── img/            # Logo e ilustraciones
+├── index.html             # Pantallas: inicio de sesión, lobby y mesa
+├── css/                   # style, mesa, cartas y diseno
+├── img/                   # Logo, crupier y Misha
 ├── js/
-│   ├── app.js      # Lobby, motor del juego y mesa
-│   ├── juego/      # Efectos y mejoras de la mesa
-│   ├── jugador/    # Sesión, cuenta, perfil e invitado
-│   ├── social/     # Chat, voz, YouTube y Spotify
-│   └── tienda/     # Tienda, temas y mascotas
-└── pruebas/        # Pruebas automáticas
+│   ├── app.js             # Lobby, motor del juego y mesa
+│   ├── juego/
+│   │   ├── efectos.js     # Sonidos y celebración
+│   │   └── mejoras.js     # Suspenso, reparto automático y victoria
+│   ├── jugador/
+│   │   ├── sesion.js      # Inicio de sesión y registro
+│   │   ├── cuenta.js      # Nombre único, historial y mesa activa
+│   │   ├── perfil.js      # Perfil de los jugadores
+│   │   └── extras.js      # Invitado y Misha
+│   ├── social/
+│   │   ├── chat.js        # Chat y notas de voz
+│   │   ├── voz.js         # Voz en vivo
+│   │   ├── youtube.js     # Reproductor de YouTube
+│   │   └── novedades.js   # Marcos, dorsos y Spotify
+│   └── tienda/
+│       ├── tienda.js      # Accesorios y regalos
+│       ├── temas.js       # Colecciones temáticas
+│       └── mascotas.js    # Mascotas y crupier
+├── pruebas/               # Pruebas automáticas
+└── .github/workflows/     # Pruebas en cada push
 ```
+
+## 🆕 Cambios recientes
+
+- Reproductor de **YouTube** para compartir videos con la mesa.
+- **Perfiles** con récords, tipo de jugador, fecha de ingreso y aviso de visita.
+- **Pruebas automáticas** y ejecución con GitHub Actions.
+- Correcciones en las mascotas, la recarga, el tiempo por turno y el reparto del bote.
+- Proyecto organizado en las carpetas `css/`, `img/` y `js/`.
 
 ## 🚀 Ejecutar en tu computadora
 
