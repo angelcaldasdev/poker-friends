@@ -14,16 +14,28 @@ Texas Hold'em en tiempo real para jugar con amigos, directo desde el navegador y
 
 ## ✨ Funciones
 
-- 🔐 **Inicio de sesión** con Google o con correo y contraseña.
-- 👤 **Perfil**: foto de Google o avatar a elegir.
-- 🪙 **Bolsa de monedas**: empiezas con 5000 y se recargan +500 cada 2 horas (hasta 5000). Sentarte a una mesa cuesta 1000.
-- 🪑 **Mesas privadas** con código de 5 letras y enlace de invitación.
-- 🃏 **Texas Hold'em completo**: ciegas 10/20, igualar, subir, retirarse, **all-in** y botes secundarios.
-- 🧠 **Tu jugada en vivo**: pareja, trío, escalera, color, full house…
-- ⏱️ **Reloj de 25 s por turno**: si se acaba, pasa o se retira.
-- ✅ **Jugadas marcadas de antemano**: pasar/retirarse, igualar o all-in.
-- 💬 **Chat de la mesa** con mensajes de texto y **notas de voz** de hasta 12 s.
-- 🎷 **Sonido ambiente de jazz**, fichas animadas y celebración del ganador.
+### 🃏 El juego
+- **Texas Hold'em** con igualar, subir, retirarse, **all-in** y botes secundarios.
+- **Mesas privadas** de hasta 9 jugadores, con código de 5 letras y enlace de invitación.
+- **Entrada a elección** (mínimo 50 fichas); las ciegas se ajustan a la entrada.
+- **Recarga en la mesa** sin tener que salir.
+- **Reloj de 25 s por turno**: si hay apuesta por pagar, te retiras; si no, pasas una vez por mano.
+- **Tu jugada en vivo** y jugadas marcadas de antemano.
+- **Aby**, la crupier, que también recibe propinas.
+
+### 👤 Tu cuenta
+- Acceso con **Google**, **correo y contraseña** o como **invitado** (500 monedas, 4 horas).
+- **Nombre único** y avatar a elegir.
+- **Bolsa de monedas**: las cuentas registradas empiezan con 5000 y recargan +500 cada 2 horas (hasta 5000).
+- **Historial** de movimientos.
+- **Perfiles** con manos, récords, tipo de jugador y fecha de ingreso, con aviso de visita.
+- **Tienda**: mascotas, marcos de avatar y dorsos de cartas.
+
+### 🎉 Para compartir con amigos
+- **Chat** de texto, **notas de voz** de hasta 12 s y **voz en vivo**.
+- **Spotify** y **YouTube** compartidos con la mesa.
+- **Bebidas y regalos** para otros jugadores.
+- Jazz de ambiente, fichas animadas y celebración del ganador.
 
 ## 🛠️ Tecnologías
 
@@ -32,7 +44,9 @@ Texas Hold'em en tiempo real para jugar con amigos, directo desde el navegador y
 | Interfaz | HTML, CSS y JavaScript (módulos ES, sin frameworks) |
 | Login y base de datos en tiempo real | Firebase Authentication y Cloud Firestore (plan gratuito) |
 | Hosting | GitHub Pages |
-| Sonido y voz | Web Audio API y MediaRecorder |
+| Sonido y voz | Web Audio API, MediaRecorder y WebRTC |
+| Música | Reproductores de Spotify y YouTube |
+| Pruebas | Node.js (`node --test`) y GitHub Actions |
 
 ## ⚙️ Cómo funciona
 
@@ -44,13 +58,21 @@ Las cartas de cada jugador se guardan en un documento privado que solo puede lee
 
 ```
 poker-friends/
-├── index.html    # Pantallas: inicio de sesión, lobby y mesa
-├── style.css     # Diseño de la sala
-├── app.js        # Login, lobby, motor del juego y mesa
-├── efectos.js    # Sonidos y celebración del ganador
-├── chat.js       # Chat de texto y notas de voz
-├── logo.svg      # Logo y favicon
-└── crupier.svg   # Crupier de la mesa
+├── index.html          # Pantallas: inicio de sesión, lobby y mesa
+├── app.js              # Lobby, motor del juego y mesa
+├── sesion.js           # Inicio de sesión y registro
+├── cuenta.js           # Nombre único, historial y mesa activa
+├── perfil.js           # Perfil de los jugadores
+├── tienda.js, temas.js # Marcos, dorsos y regalos
+├── mascotas.js         # Mascotas y crupier
+├── extras.js           # Invitado y Misha
+├── chat.js, voz.js     # Chat, notas de voz y voz en vivo
+├── novedades.js        # Marcos, dorsos y Spotify
+├── youtube.js          # Reproductor de YouTube
+├── efectos.js          # Sonidos y celebración
+├── mejoras.js          # Mejoras de la mesa
+├── *.css, *.svg        # Diseño e ilustraciones
+└── pruebas/            # Pruebas automáticas
 ```
 
 ## 🚀 Ejecutar en tu computadora
@@ -62,10 +84,20 @@ poker-friends/
 2. Ábrelo en VS Code y usa la extensión **Live Server** (clic derecho en `index.html` → *Open with Live Server*).
 3. No abras `index.html` con doble clic: los módulos de JavaScript no funcionan desde `file://`.
 
+## 🧪 Pruebas
+
+Con Node.js 18 o superior:
+
+```bash
+node --test
+```
+
+Comprueban las jugadas, el tiempo por turno, las recargas, el reparto del bote y 1000 manos al azar. GitHub Actions las ejecuta en cada push. No cubren la interfaz ni la conexión con Firebase.
+
 ## 🔥 Configurar tu propio Firebase
 
 1. Crea un proyecto en [Firebase](https://console.firebase.google.com) y registra una **app web**.
-2. En **Authentication** activa los proveedores **Google** y **Correo/contraseña**.
+2. En **Authentication** activa los proveedores **Google**, **Correo/contraseña** y **Anónimo** (para invitados).
 3. En **Firestore Database** crea la base en modo producción.
 4. Copia tu `firebaseConfig` en `app.js` (la configuración web no es secreta; la protegen las reglas).
 5. Publica las reglas de abajo en **Firestore → Reglas**.
@@ -124,7 +156,7 @@ service cloud.firestore {
 
 ## 🗺️ Próximas mejoras
 
-- Recompra de fichas y torneos.
+- Torneos.
 - Préstamo de monedas entre amigos.
 - Ranking de jugadores.
 
