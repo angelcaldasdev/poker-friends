@@ -397,8 +397,11 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
   if (vivos.length > 1) vivos.forEach(j => { pts[j.uid] = mejorMano([...manosMem[j.uid], ...m.comunitarias]); m.reveladas[j.uid] = manosMem[j.uid]; });
   let previo = 0;
   const premios = {};
-  for (const nivel of [...new Set(vivos.map(j => j.total))].sort((a, b) => a - b)) {
-    const pozo = m.jugadores.reduce((s, j) => s + Math.min(j.total, nivel) - Math.min(j.total, previo), 0);
+  const niveles = [...new Set(vivos.map(j => j.total))].sort((a, b) => a - b);
+  for (const nivel of niveles) {
+    // el último bote recoge también lo que apostaron de más quienes se retiraron
+    const limite = nivel === niveles.at(-1) ? Infinity : nivel;
+    const pozo = m.jugadores.reduce((s, j) => s + Math.min(j.total, limite) - Math.min(j.total, previo), 0);
     const elegibles = vivos.filter(j => j.total >= nivel);
     const top = vivos.length > 1 ? elegibles.map(j => pts[j.uid]).reduce((a, b) => comparar(a, b) >= 0 ? a : b) : null;
     const gan = top ? elegibles.filter(j => comparar(pts[j.uid], top) == 0) : elegibles;
