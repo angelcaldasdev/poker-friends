@@ -52,7 +52,7 @@ Texas Hold'em en tiempo real para jugar con amigos, directo desde el navegador y
 
 No hay servidor propio. El **anfitrión de la mesa hace de crupier**: su navegador baraja, reparte y aplica las reglas. Los demás jugadores envían sus acciones a Firestore y todos ven el estado de la mesa en tiempo real.
 
-Las cartas de cada jugador se guardan en un documento privado que solo puede leer su dueño. Las reglas de seguridad de Firestore lo garantizan.
+Las cartas de cada jugador se guardan en un documento privado que solo pueden leer su dueño y el anfitrión, que es quien reparte. Las reglas de seguridad de Firestore lo garantizan.
 
 ## 📁 Estructura
 
@@ -131,9 +131,26 @@ service cloud.firestore {
     // Perfil y monedas: cada usuario solo lee y escribe el suyo
     match /usuarios/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      // Historial: solo tú lo lees y solo puedes agregar (no se edita ni se borra)
+      match /movimientos/{id} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow create: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['tipo', 'monto', 'saldo', 'mesa', 'mano', 'ts', 'detalle']);
+      }
+    }
+
+    // Nombres únicos: el nombre (minúsculas, sin tildes) es el ID; solo se crea si no existe
+    match /nombres/{clave} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     match /mesas/{codigo} {
+      // ¿El usuario es el anfitrión (crupier) de esta mesa?
       function esAnfitrion() {
         return request.auth != null &&
           get(/databases/$(database)/documents/mesas/$(codigo)).data.anfitrion == request.auth.uid;
@@ -143,7 +160,7 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.anfitrion == request.auth.uid;
       allow update, delete: if esAnfitrion();
 
-      // Cartas privadas: solo las ve su dueño y el anfitrión
+      // Cartas privadas: solo las ve su dueño (y el anfitrión que reparte)
       match /manos/{uid} {
         allow read: if request.auth != null && (request.auth.uid == uid || esAnfitrion());
         allow write: if esAnfitrion();
@@ -163,6 +180,21 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['uid', 'nombre', 'texto', 'audio', 'seg', 'ts'])
           && request.resource.data.get('texto', '').size() <= 300
           && request.resource.data.get('audio', '').size() <= 400000;
+      }
+
+      // Voz: quién está conectado (cada uno escribe solo su propia presencia)
+      match /voz/{uid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid;
+      }
+
+      // Voz: mensajes de conexión entre dos jugadores (solo los lee y borra el destinatario)
+      match /senales/{id} {
+        allow create: if request.auth != null
+          && request.resource.data.de == request.auth.uid
+          && request.resource.data.keys().hasOnly(['de', 'para', 'ses', 'tipo', 'datos'])
+          && request.resource.data.datos.size() <= 20000;
+        allow read, delete: if request.auth != null && resource.data.para == request.auth.uid;
       }
     }
   }
