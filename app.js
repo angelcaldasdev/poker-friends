@@ -240,8 +240,10 @@ const publicar = () => {
 function vencer(n) { // sin respuesta: pasa si es gratis; si hay que pagar, se retira
   if (m.estado != 'mano' || m.jugada !== n) return;
   const j = m.jugadores[m.turno];
-  const fuera = j.ronda < m.apuesta;
-  m.aviso = { mano: m.mano, texto: `⏰ ${j.nombre} superó el tiempo para apostar y ${fuera ? 'queda fuera de la mano' : 'pasa'}` };
+  // se permite un solo "pasar" por tiempo en cada mano; a la segunda vez queda fuera
+  const fuera = j.ronda < m.apuesta || j.vencido;
+  j.vencido = true;
+  m.aviso = { mano: m.mano, texto: `⏰ ${j.nombre} agotó su tiempo y ${fuera ? 'queda fuera de la mano' : 'pasa'}` };
   return jugar({ uid: j.uid, tipo: fuera ? 'retirarse' : 'igualar' });
 }
 const siguiente = (desde, ok = j => !j.doblado && !j.allin) => {
@@ -296,7 +298,12 @@ async function procesar(d) {
     } else if (a.tipo == 'recarga') { // entre manos se suma; si hay una en curso, entra en la siguiente
       const j = m.jugadores.find(x => x.uid == a.uid);
       if (j && !j.salio) {
-        if (m.estado == 'espera') j.fichas += entradaDe(m); else j.extra = (j.extra || 0) + entradaDe(m);
+        // solo si hay una mano en juego se guarda para la siguiente
+        if (m.estado == 'mano') j.extra = (j.extra || 0) + entradaDe(m);
+        else {
+          j.fichas += entradaDe(m);
+          if (j.antes !== undefined) j.antes += entradaDe(m);
+        }
         j.rid = a.rid;
         await publicar();
       }
@@ -322,7 +329,7 @@ async function iniciarMano() {
   m.boton = m.jugadores.slice(0, m.boton + 1).filter(j => !j.salio).length - 1;
   m.jugadores = m.jugadores.filter(j => !j.salio); // los que se fueron dejan la mesa
   if (m.jugadores.filter(j => j.fichas > 0).length < 2) return alert('Se necesitan al menos 2 jugadores con fichas.');
-  m.jugadores.forEach(j => { j.ronda = 0; j.total = 0; j.allin = false; j.actuo = false; j.doblado = j.fichas <= 0; j.inicio = j.fichas; });
+  m.jugadores.forEach(j => { j.ronda = 0; j.total = 0; j.allin = false; j.actuo = false; j.doblado = j.fichas <= 0; j.inicio = j.fichas; j.vencido = false; });
   mazo = barajar(); manosMem = {}; m.comunitarias = []; m.reveladas = {}; m.fase = 'preflop'; m.estado = 'mano';
   m.mano = (m.mano || 0) + 1; m.jugada = (m.jugada || 0) + 1;
   m.boton = siguiente(m.boton);
@@ -376,6 +383,9 @@ function cerrarRonda() {
   m.turno = siguiente(m.boton);
 }
 
+// Valores que deciden la mano, en orden de importancia (ej.: Q, A, 9, 7)
+const detalle = puntos => puntos.slice(1).map(v => '23456789TJQKA'[v - 2].replace('T', '10')).join(', ');
+
 function showdown() { // reparte el bote principal y los secundarios (all-in)
   const vivos = m.jugadores.filter(j => !j.doblado), pts = {}, txt = [];
   m.jugadores.forEach(j => j.antes = j.fichas);
@@ -395,7 +405,7 @@ function showdown() { // reparte el bote principal y los secundarios (all-in)
     gan.forEach((j, i) => j.fichas += Math.floor(pozo / gan.length) + (i == 0 ? pozo % gan.length : 0));
     txt.push(elegibles.length == 1 && vivos.length > 1 // fichas que nadie pudo igualar: se devuelven
       ? `${gan[0].nombre} recupera ${pozo} (apuesta no igualada)`
-      : `${gan.map(j => j.nombre).join(' y ')} ${gan.length > 1 ? 'empatan y se reparten' : 'gana'} ${pozo}` + (top ? ` con ${NOMBRES[top[0]]}` : ''));
+      : `${gan.map(j => j.nombre).join(' y ')} ${gan.length > 1 ? 'empatan y se reparten' : 'gana'} ${pozo}` + (top ? ` con ${NOMBRES[top[0]]} (${detalle(top)})` : ''));
     if (vivos.length == 1 || m.jugadores.filter(j => j.total > previo).length > 1) // no contar devoluciones
       gan.forEach((j, i) => {
         const g = premios[j.uid] ||= { uid: j.uid, nombre: j.nombre, monto: 0, mano: top ? 'con ' + NOMBRES[top[0]] : '(los demás se retiraron)' };
@@ -488,7 +498,7 @@ function render() {
     asientos += `<div data-uid="${esc(j.uid)}" class="asiento ${gano ? 'ganador' : ''} ${i == m.turno ? 'turno' : ''} ${j.doblado && m.estado == 'mano' ? 'fuera' : ''}" style="left:${x}%;top:${y}%">
       <div class="cartasAsiento">${cartasAsiento}</div>
       <div class="avatar ${j.marco ? 'marco-' + esc(j.marco) : ''}" style="background:${colorDe(j.nombre)}">${avatarHtml(j.avatar, j.foto, j.nombre)}${i == m.boton ? '<b class="dealer">D</b>' : ''}</div>
-      <div class="placa"><span>${esc(j.nombre)}</span><strong>${fin && !e.listo ? j.antes ?? j.fichas : j.fichas}${j.extra ? ` +${j.extra}` : ''}</strong></div>${j.escucha ? '<span class="oyente" title="Escuchando música">🎧</span>' : ''}${barra}${etiqueta}${j.mascota ? '<img class="mascota" src="${imagenMascota(j.mascota)}" alt="">' : ''}</div>`;
+      <div class="placa"><span>${esc(j.nombre)}</span><strong>${fin && !e.listo ? j.antes ?? j.fichas : j.fichas}${j.extra ? ` +${j.extra}` : ''}</strong></div>${j.escucha ? '<span class="oyente" title="Escuchando música">🎧</span>' : ''}${barra}${etiqueta}${j.mascota ? `<img class="mascota" src="${imagenMascota(j.mascota)}" alt="">` : ''}</div>`;
     if (j.ronda) apuestas += `<div class="apuesta" style="left:${50 + (x - 50) * .55}%;top:${50 + (y - 50) * .55}%">${j.ronda}</div>`;
   });
   $('jugadores').innerHTML = asientos + apuestas;
