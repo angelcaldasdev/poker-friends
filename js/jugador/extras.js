@@ -1,7 +1,7 @@
 // ===== Diseño nuevo, cuenta de invitado y Misha de la buena fortuna =====
 import { signInAnonymously, updateProfile, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
-document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="diseno.css">');
+document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="css/diseno.css">');
 const PRECIO_MISHA = 5000;
 
 export function montarInvitado(auth) {
@@ -49,7 +49,7 @@ export function iniciarExtras(ctx) {
     const perfil = ctx.obtenerPerfil(), tengo = (perfil.inventario || []).includes('mascota:misha');
     const tarjeta = document.createElement('div');
     tarjeta.className = 'mishaCard';
-    tarjeta.innerHTML = `<img src="misha.svg" alt="Misha dorada"><div><h4>Misha, buena fortuna poker</h4>
+    tarjeta.innerHTML = `<img src="img/misha.svg" alt="Misha dorada"><div><h4>Misha, buena fortuna poker</h4>
       <small>Tu gatita dorada te acompaña en la mesa (adorno).</small></div>
       <button>${perfil.mascota == 'misha' ? 'Quitar ✔' : tengo ? 'Llevar a la mesa' : 'Comprar · ' + PRECIO_MISHA}</button>`;
     tarjeta.querySelector('button').onclick = async () => {

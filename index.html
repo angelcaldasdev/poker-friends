@@ -6,15 +6,15 @@
   <title>Poker Friends</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="icon" type="image/svg+xml" href="img/logo.svg">
   <meta name="theme-color" content="#0d1015">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="mesa.css">
-  <link rel="stylesheet" href="cartas.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/mesa.css">
+  <link rel="stylesheet" href="css/cartas.css">
 </head>
 <body>
   <section id="login" class="pantalla">
-    <img class="logo" src="logo.svg" alt="Logo de Poker Friends">
+    <img class="logo" src="img/logo.svg" alt="Logo de Poker Friends">
     <h1>Poker Friends</h1>
     <p>Texas Hold'em con fichas gratis. Juega con tus amigos en tiempo real.</p>
     <button id="btnGoogle" class="google">Continuar con Google</button>
@@ -38,7 +38,7 @@
 
   <section id="mesa" class="pantalla ancha" hidden>
     <header class="barra">
-      <strong class="marca"><img src="logo.svg" width="28" height="28" alt="">Poker Friends</strong>
+      <strong class="marca"><img src="img/logo.svg" width="28" height="28" alt="">Poker Friends</strong>
       <span>Mesa <b id="codigoMesa"></b></span>
       <div class="fila"><button id="btnInvitar" class="sec">Invitar</button><button id="btnSalir" class="sec">Salir</button></div>
     </header>
@@ -50,7 +50,7 @@
           <p id="mensaje"></p>
         </div>
       </div>
-      <img class="crupier" src="crupier.svg" alt="Crupier">
+      <img class="crupier" src="img/crupier.svg" alt="Crupier">
       <div id="jugadores"></div>
     </div>
     <div class="panel">
@@ -87,6 +87,6 @@
     <span>Hecho por <b>ArcoDev</b></span>
   </footer>
   <button id="btnArriba" title="Volver arriba" aria-label="Volver arriba">↑</button>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

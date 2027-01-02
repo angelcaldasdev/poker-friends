@@ -1,5 +1,5 @@
 // ===== Marcos temáticos, dorsos originales y reproductor de Spotify =====
-import { MARCOS, DORSOS } from "./tienda.js";
+import { MARCOS, DORSOS } from "../tienda/tienda.js";
 
 const anillo = (forma, color, veces = 12) => Array.from({ length: veces }, (_, k) =>
   `<path transform="rotate(${k * 360 / veces}) translate(0 -38)" d="${forma}" fill="${color}"/>`).join('');

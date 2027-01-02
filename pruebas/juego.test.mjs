@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const codigoApp = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const codigoApp = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 
 // Copia el trozo de app.js que va desde un texto hasta otro
 function trozo(desde, hasta) {

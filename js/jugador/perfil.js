@@ -1,6 +1,6 @@
-import { nombreMascota } from "./mascotas.js";
+import { nombreMascota } from "../tienda/mascotas.js";
 // ===== Perfil de un compañero de mesa: estadísticas, forma de juego y compras =====
-import { MARCOS, DORSOS } from "./tienda.js";
+import { MARCOS, DORSOS } from "../tienda/tienda.js";
 
 const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
 

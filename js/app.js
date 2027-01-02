@@ -5,19 +5,19 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-import { celebrar, limpiarVictoria } from "./efectos.js"; // sonidos y celebración
-import { abrirChat } from "./chat.js"; // chat de texto y notas de voz
-import { abrirVoz } from "./voz.js"; // voz en vivo (WebRTC)
-import { iniciarCuenta, reservarNombre } from "./cuenta.js"; // nombre único, historial y mesa activa
-import { montarAcceso, esperarRegistro } from "./sesion.js"; // acceso a la cuenta
-import "./mejoras.js"; // suspenso, reparto automático y victoria
-import { iniciarTienda, abrirRegalos } from "./tienda.js"; // accesorios y bebidas
-import "./temas.js"; // colecciones de héroes y piratas
-import "./novedades.js"; // marcos, dorsos y Spotify
-import "./youtube.js"; // reproductor de YouTube
-import { resumen, verPerfil, avisarVisita } from "./perfil.js"; // perfil de compañeros
-import { imagenMascota, iniciarMascotas } from "./mascotas.js"; // gatos y crupier Aby
-import { montarInvitado, iniciarExtras } from "./extras.js"; // diseño, invitado y Misha
+import { celebrar, limpiarVictoria } from "./juego/efectos.js"; // sonidos y celebración
+import { abrirChat } from "./social/chat.js"; // chat de texto y notas de voz
+import { abrirVoz } from "./social/voz.js"; // voz en vivo (WebRTC)
+import { iniciarCuenta, reservarNombre } from "./jugador/cuenta.js"; // nombre único, historial y mesa activa
+import { montarAcceso, esperarRegistro } from "./jugador/sesion.js"; // acceso a la cuenta
+import "./juego/mejoras.js"; // suspenso, reparto automático y victoria
+import { iniciarTienda, abrirRegalos } from "./tienda/tienda.js"; // accesorios y bebidas
+import "./tienda/temas.js"; // colecciones de héroes y piratas
+import "./social/novedades.js"; // marcos, dorsos y Spotify
+import "./social/youtube.js"; // reproductor de YouTube
+import { resumen, verPerfil, avisarVisita } from "./jugador/perfil.js"; // perfil de compañeros
+import { imagenMascota, iniciarMascotas } from "./tienda/mascotas.js"; // gatos y crupier Aby
+import { montarInvitado, iniciarExtras } from "./jugador/extras.js"; // diseño, invitado y Misha
 
 const app = initializeApp({
   apiKey: "AIzaSyBkGo9d_9tb_1psGy6C-2EXJ0OZh1Tmx64",

@@ -58,21 +58,16 @@ Las cartas de cada jugador se guardan en un documento privado que solo puede lee
 
 ```
 poker-friends/
-├── index.html          # Pantallas: inicio de sesión, lobby y mesa
-├── app.js              # Lobby, motor del juego y mesa
-├── sesion.js           # Inicio de sesión y registro
-├── cuenta.js           # Nombre único, historial y mesa activa
-├── perfil.js           # Perfil de los jugadores
-├── tienda.js, temas.js # Marcos, dorsos y regalos
-├── mascotas.js         # Mascotas y crupier
-├── extras.js           # Invitado y Misha
-├── chat.js, voz.js     # Chat, notas de voz y voz en vivo
-├── novedades.js        # Marcos, dorsos y Spotify
-├── youtube.js          # Reproductor de YouTube
-├── efectos.js          # Sonidos y celebración
-├── mejoras.js          # Mejoras de la mesa
-├── *.css, *.svg        # Diseño e ilustraciones
-└── pruebas/            # Pruebas automáticas
+├── index.html
+├── css/            # Diseño
+├── img/            # Logo e ilustraciones
+├── js/
+│   ├── app.js      # Lobby, motor del juego y mesa
+│   ├── juego/      # Efectos y mejoras de la mesa
+│   ├── jugador/    # Sesión, cuenta, perfil e invitado
+│   ├── social/     # Chat, voz, YouTube y Spotify
+│   └── tienda/     # Tienda, temas y mascotas
+└── pruebas/        # Pruebas automáticas
 ```
 
 ## 🚀 Ejecutar en tu computadora
@@ -99,7 +94,7 @@ Comprueban las jugadas, el tiempo por turno, las recargas, el reparto del bote y
 1. Crea un proyecto en [Firebase](https://console.firebase.google.com) y registra una **app web**.
 2. En **Authentication** activa los proveedores **Google**, **Correo/contraseña** y **Anónimo** (para invitados).
 3. En **Firestore Database** crea la base en modo producción.
-4. Copia tu `firebaseConfig` en `app.js` (la configuración web no es secreta; la protegen las reglas).
+4. Copia tu `firebaseConfig` en `js/app.js` (la configuración web no es secreta; la protegen las reglas).
 5. Publica las reglas de abajo en **Firestore → Reglas**.
 6. En **Authentication → Configuración → Dominios autorizados** agrega tu dominio de GitHub Pages.
 

@@ -31,7 +31,7 @@ ${patas('#fdeed5', '#bd7d3c')}<path d="M39 77q21 11 42 0" stroke="#1679b8" strok
   nube: ['Nube', 2500, gato(['#ffffff', '#d9d5cc', '#fffaf0', '#c9c4b8', '#2d8fd0', '#8d887c'])]
 };
 
-export const imagenMascota = id => GATOS[id] ? 'data:image/svg+xml,' + encodeURIComponent(GATOS[id][2]) : 'misha.svg';
+export const imagenMascota = id => GATOS[id] ? 'data:image/svg+xml,' + encodeURIComponent(GATOS[id][2]) : 'img/misha.svg';
 export const nombreMascota = id => GATOS[id]?.[0] || 'Misha dorada';
 
 document.head.insertAdjacentHTML('beforeend', `<style>
